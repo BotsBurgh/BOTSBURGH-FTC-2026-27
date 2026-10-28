@@ -28,15 +28,16 @@ public class Constants {
         c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
         c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
         c.backRightDirection.set(DcMotorSimple.Direction.FORWARD);
+
     });
 
     // 2. Localizer Configuration (Run PinpointTuner to populate pod types, offsets, and directions)
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
         c.name.set("pinpoint");
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        c.xPodOffset.set(10.545222965751108);
-        c.yPodOffset.set(1.1915069489967167);
-        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
+        c.xPodOffset.set(8.635793370524729);
+        c.yPodOffset.set(1.0086885587436947);
+        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.globalDistanceUnit.set(DistanceUnit.INCH);
         c.offsetUnits.set(DistanceUnit.INCH);
@@ -66,6 +67,8 @@ public class Constants {
                 c.maxAchievableStrafeVelocity.set(60.332746899613745);
                 c.naturalForwardDeceleration.set(35.65317619976304);
                 c.naturalStrafeDeceleration.set(71.9470803222035);
+
+                c.maxVelocityConstraint.set(20.0); // inches per second
             }
     );
 

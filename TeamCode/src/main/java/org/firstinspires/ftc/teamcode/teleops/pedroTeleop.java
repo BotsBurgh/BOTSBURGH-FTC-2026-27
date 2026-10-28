@@ -63,8 +63,8 @@ public class pedroTeleop extends OpMode {
         double scale = gamepad1.left_trigger > TRIGGER_THRESHOLD ? SLOW_MODE_SCALE : 1.0;
 
         double forward = deadband(-gamepad1.left_stick_y) * scale;
-        double lateral = deadband(gamepad1.left_stick_x) * scale;
-        double turn = deadband(gamepad1.right_stick_x) * scale;
+        double lateral = deadband(-gamepad1.left_stick_x) * scale;
+        double turn = deadband(-gamepad1.right_stick_x) * scale;
 
         double fieldHeading = follower.pose().heading() - headingOffset;
 

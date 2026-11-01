@@ -25,13 +25,19 @@ public class AutoPath extends LinearOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(15.7457, 5.5603, 0);
-    private final Pose path1 = poseFactory.of(16.5589, 103.0905, 0);
+    private final Pose start = poseFactory.of(9.3216, 8.2652, 0);
+    private final Pose path1 = poseFactory.of(130.1646, 33.2703, 0);
+    private final Pose point2 = poseFactory.of(118.5929, 117.8321, 97.7922);
+    private final Pose point3 = poseFactory.of(20.7094, 119.3536, 179.1095);
+    private final Pose point4 = poseFactory.of(9.2136, 103.9695, -126.769);
 
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                follow(follower, path1())
+                follow(follower, path1()),
+                follow(follower, path2()),
+                follow(follower, path3()),
+                follow(follower, path4())
         );
     }
 
@@ -64,5 +70,17 @@ public class AutoPath extends LinearOpMode {
 
     public Path path1() {
         return Paths.line(start, path1).linear(start, path1);
+    }
+
+    public Path path2() {
+        return Paths.line(path1, point2).tangent();
+    }
+
+    public Path path3() {
+        return Paths.line(point2, point3).tangent();
+    }
+
+    public Path path4() {
+        return Paths.line(point3, point4).tangent();
     }
 }

@@ -12,7 +12,6 @@ public class Intake {
         intake = hardwareMap.get(DcMotor.class, "intake");
     }
 
-    // Set any power from -1.0 to 1.0
     public void setPower(double power) {
         intake.setPower(power);
     }

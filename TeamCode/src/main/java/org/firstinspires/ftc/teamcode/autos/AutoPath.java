@@ -26,8 +26,8 @@ public class AutoPath extends LinearOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(9.3216, 8.2652, 0);
-    private final Pose path1 = poseFactory.of(130.1646, 33.2703, 0);
-    private final Pose point2 = poseFactory.of(118.5929, 117.8321, 97.7922);
+    private final Pose path1 = poseFactory.of(116.5425, 21.6915, 0);
+    private final Pose point2 = poseFactory.of(118.5929, 117.8321, 88.7782);
     private final Pose point3 = poseFactory.of(20.7094, 119.3536, 179.1095);
     private final Pose point4 = poseFactory.of(9.2136, 103.9695, -126.769);
 

@@ -6,7 +6,9 @@ import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-
+import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.transfer.Transfer;
+import org.firstinspires.ftc.teamcode.subsystems.turret.Shooter;
 // Adjust to wherever your Pedro Constants class lives
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
@@ -36,14 +38,29 @@ public class pedroTeleop extends OpMode {
 
     private Follower follower;
 
+
     // Heading (rad) that counts as "field forward" for the driver
     private double headingOffset = 0;
+
+
+    private Intake intake;
+    private Transfer transfer;
+    private Shooter shooter;
+
+    private boolean shooterActive = false;
+    private boolean lastA = false;
 
     @Override
     public void init() {
         follower = Constants.create(hardwareMap);
         follower.setPose(START_POSE);
         follower.update();
+        intake = new Intake(hardwareMap);
+        transfer = new Transfer(hardwareMap);
+        shooter = new Shooter(hardwareMap);
+
+        telemetry.addData("Status", "Initialized");
+        telemetry.update();
     }
 
     @Override
@@ -84,6 +101,43 @@ public class pedroTeleop extends OpMode {
         telemetry.addData("Field Heading (deg)", "%.1f", Math.toDegrees(fieldHeading));
         telemetry.addData("Slow Mode", scale < 1.0);
         telemetry.update();
+
+        if (gamepad1.left_bumper) {
+            transfer.forward();
+        } else if (gamepad1.left_trigger > 0.1) {
+            transfer.reverse();
+        } else {
+            transfer.stop();
+        }
+
+        // Intake Controls
+        if (gamepad1.right_bumper) {
+            intake.forward();
+        } else if (gamepad1.right_trigger > 0.1) {
+            intake.reverse();
+        } else {
+            intake.stop();
+        }
+
+        // Shooter Toggle on Gamepad 1 'A' Button Press
+        if (gamepad1.a && !lastA) {
+            shooterActive = !shooterActive;
+        }
+        lastA = gamepad1.a;
+
+        if (shooterActive) {
+            shooter.setPower();
+        } else {
+            shooter.stop();
+        }
+
+
+    }
+    @Override
+    public void stop() {
+        intake.stop();
+        transfer.stop();
+        shooter.stop();
     }
 
     private static double deadband(double v) {

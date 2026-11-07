@@ -18,12 +18,12 @@ public class Intake {
 
     // Full speed forward
     public void forward() {
-        intake.setPower(1.0);
+        intake.setPower(-1.0);
     }
 
     // Full speed reverse
     public void reverse() {
-        intake.setPower(-1.0);
+        intake.setPower(1.0);
     }
 
     // Stop intake

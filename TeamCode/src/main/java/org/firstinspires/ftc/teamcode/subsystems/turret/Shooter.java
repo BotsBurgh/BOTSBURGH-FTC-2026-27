@@ -8,41 +8,40 @@ import org.firstinspires.ftc.teamcode.config.ShooterConfig;
 
 public class Shooter {
 
-    private DcMotorEx flywheel1;
-    private DcMotorEx flywheel2;
+    private DcMotorEx outtakeL;
+    private DcMotorEx outtakeR;
+
+    public double speed = 1.0;
 
     public Shooter(HardwareMap hardwareMap) {
 
-        flywheel1 = hardwareMap.get(DcMotorEx.class, "flywheel1");
-        flywheel2 = hardwareMap.get(DcMotorEx.class, "flywheel2");
+        outtakeL = hardwareMap.get(DcMotorEx.class, "outtakeL");
+        outtakeR = hardwareMap.get(DcMotorEx.class, "outtakeR");
 
-        flywheel1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        flywheel2.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        outtakeL.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        outtakeR.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        flywheel1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        flywheel2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        outtakeL.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        outtakeR.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
     }
 
-    public void update() {
+    public void setPower() {
 
-        if (ShooterConfig.ENABLED) {
-            flywheel1.setVelocity(ShooterConfig.FLYWHEEL_1_VELOCITY);
-            flywheel2.setVelocity(ShooterConfig.FLYWHEEL_2_VELOCITY);
-        } else {
-            stop();
-        }
+        outtakeL.setPower(speed);
+        outtakeR.setPower(-speed);
+
     }
 
     public void stop() {
-        flywheel1.setPower(0);
-        flywheel2.setPower(0);
+        outtakeL.setPower(0);
+        outtakeR.setPower(0);
     }
 
     public double getVelocity1() {
-        return flywheel1.getVelocity();
+        return outtakeL.getVelocity();
     }
 
     public double getVelocity2() {
-        return flywheel2.getVelocity();
+        return outtakeR.getVelocity();
     }
 }

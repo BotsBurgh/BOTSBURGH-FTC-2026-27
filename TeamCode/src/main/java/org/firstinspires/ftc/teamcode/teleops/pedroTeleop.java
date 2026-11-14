@@ -6,11 +6,12 @@ import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.intake.intakeServos;
 import org.firstinspires.ftc.teamcode.subsystems.transfer.Transfer;
 import org.firstinspires.ftc.teamcode.subsystems.turret.Shooter;
-// Adjust to wherever your Pedro Constants class lives
-import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 /**
  * FieldCentricTeleOp - Field-centric mecanum drive using Pedro Pathing 3.
@@ -19,9 +20,11 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
  *   - Left Stick   : Field-relative translation (up = away from driver)
  *   - Right Stick X: Rotation
  *   - Left Trigger : Slow mode (0.4x)
- *   - Options / Back / Start : Re-zero field heading (point robot away from you first)
- *
- * Heading comes from Pedro's localizer, so no separate IMU is needed.
+ *   - Options / Back / Start : Re-zero field heading
+ *   - Button A     : Toggle Servo Stopper (servostopper)
+ *   - Button B     : Toggle Nectar Blocker (nectarblocker)
+ *   - Button X     : Toggle Flower Arm (flowerarm)
+ *   - Button Y     : Toggle Shooter ON/OFF
  */
 @TeleOp(name = "pedrofieldCentric", group = "Drive")
 public class pedroTeleop extends OpMode {
@@ -38,26 +41,31 @@ public class pedroTeleop extends OpMode {
 
     private Follower follower;
 
-
     // Heading (rad) that counts as "field forward" for the driver
     private double headingOffset = 0;
-
 
     private Intake intake;
     private Transfer transfer;
     private Shooter shooter;
+    private intakeServos servos;
 
     private boolean shooterActive = false;
+
     private boolean lastA = false;
+    private boolean lastB = false;
+    private boolean lastX = false;
+    private boolean lastY = false;
 
     @Override
     public void init() {
         follower = Constants.create(hardwareMap);
         follower.setPose(START_POSE);
         follower.update();
+
         intake = new Intake(hardwareMap);
         transfer = new Transfer(hardwareMap);
         shooter = new Shooter(hardwareMap);
+        servos = new intakeServos(hardwareMap);
 
         telemetry.addData("Status", "Initialized");
         telemetry.update();
@@ -65,7 +73,6 @@ public class pedroTeleop extends OpMode {
 
     @Override
     public void start() {
-        // If you pass a pose from auto, set it here: follower.setPose(OpModeStorage.autonomousEndPose);
         follower.update();
         headingOffset = follower.pose().heading();
     }
@@ -95,13 +102,7 @@ public class pedroTeleop extends OpMode {
 
         follower.update();
 
-        Pose pose = follower.pose();
-        telemetry.addData("X (in)", "%.1f", pose.x());
-        telemetry.addData("Y (in)", "%.1f", pose.y());
-        telemetry.addData("Field Heading (deg)", "%.1f", Math.toDegrees(fieldHeading));
-        telemetry.addData("Slow Mode", scale < 1.0);
-        telemetry.update();
-
+        // Transfer Controls
         if (gamepad1.left_bumper) {
             transfer.forward();
         } else if (gamepad1.left_trigger > 0.1) {
@@ -119,11 +120,29 @@ public class pedroTeleop extends OpMode {
             intake.stop();
         }
 
-        // Shooter Toggle on Gamepad 1 'A' Button Press
+        // Servo Stopper toggle on A
         if (gamepad1.a && !lastA) {
-            shooterActive = !shooterActive;
+            servos.toggleStopper();
         }
         lastA = gamepad1.a;
+
+        // Nectar Blocker toggle on B
+        if (gamepad1.b && !lastB) {
+            servos.toggleNectarBlocker();
+        }
+        lastB = gamepad1.b;
+
+        // Flower Arm toggle on X
+        if (gamepad1.x && !lastX) {
+            servos.toggleFlowerArm();
+        }
+        lastX = gamepad1.x;
+
+        // Shooter toggle on Y
+        if (gamepad1.y && !lastY) {
+            shooterActive = !shooterActive;
+        }
+        lastY = gamepad1.y;
 
         if (shooterActive) {
             shooter.setPower();
@@ -131,8 +150,19 @@ public class pedroTeleop extends OpMode {
             shooter.stop();
         }
 
-
+        // Telemetry
+        Pose pose = follower.pose();
+        telemetry.addData("X (in)", "%.1f", pose.x());
+        telemetry.addData("Y (in)", "%.1f", pose.y());
+        telemetry.addData("Field Heading (deg)", "%.1f", Math.toDegrees(fieldHeading));
+        telemetry.addData("Slow Mode", scale < 1.0);
+        telemetry.addData("Servo Stopper (A)", servos.isStopperOpen() ? "OPEN" : "CLOSED");
+        telemetry.addData("Nectar Blocker (B)", servos.isNectarBlockerOpen() ? "OPEN" : "CLOSED");
+        telemetry.addData("Flower Arm (X)", servos.isFlowerArmOpen() ? "OPEN" : "CLOSED");
+        telemetry.addData("Shooter (Y)", shooterActive ? "ACTIVE" : "STOPPED");
+        telemetry.update();
     }
+
     @Override
     public void stop() {
         intake.stop();

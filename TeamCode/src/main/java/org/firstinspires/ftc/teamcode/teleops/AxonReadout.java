@@ -3,85 +3,108 @@ package org.firstinspires.ftc.teamcode.teleops;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.AnalogInput;
-import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.PwmControl;
+import com.qualcomm.robotcore.hardware.ServoImplEx;
 
+/**
+ * Axon Readout - two Axon MK2 Max servos mounted facing each other and linked.
+ * Both run in servo mode, limited to LIMIT_DEG of travel from their start position.
+ * Servo 2 is mirrored so the pair moves as one mechanism.
+ *
+ * Controls (gamepad1): Left Stick Y moves the pair.
+ */
 @TeleOp(name = "Axon Readout", group = "Testing")
 public class AxonReadout extends OpMode {
 
-    private Servo aimer1;
-    private Servo aimer2;
+    // Axon in servo mode spans ~355 deg at 500-2500 us; adjust if your measured range differs
+    private static final double FULL_RANGE_DEG = 355.0;
+    private static final double LIMIT_DEG = 180.0;
+    private static final int PWM_MIN_US = 500;
+    private static final int PWM_MAX_US = 2500;
 
-    private AnalogInput enc1;
-    private AnalogInput enc2;
+    // Axon analog feedback is 0..3.3 V over a full 360 deg
+    private static final double ANALOG_RANGE_DEG = 360.0;
 
-    private double masterPosition = 0.5;
+    private static final double SPEED = 0.005; // position change per loop at full stick
+
+    private ServoImplEx aimer1, aimer2;
+    private AnalogInput enc1, enc2;
+
+    // 0..1 across the limited LIMIT_DEG range
+    private double master = 0.0;
+
+    // Analog angle at start, so we can show travel relative to start
+    private double start1Deg, start2Deg;
 
     @Override
     public void init() {
-        aimer1 = hardwareMap.get(Servo.class, "aimer1");
-        aimer2 = hardwareMap.get(Servo.class, "aimer2");
+        aimer1 = setupServo("aimer1");
+        aimer2 = setupServo("aimer2");
 
-        // Try getting enc1/enc2, fallback to aimer1/aimer2 for analog ports
-        try {
-            enc1 = hardwareMap.get(AnalogInput.class, "enc1");
-        } catch (Exception e) {
-            try {
-                enc1 = hardwareMap.get(AnalogInput.class, "aimer1");
-            } catch (Exception ex) {
-                enc1 = null;
-            }
-        }
+        enc1 = hardwareMap.tryGet(AnalogInput.class, "enc1");
+        enc2 = hardwareMap.tryGet(AnalogInput.class, "enc2");
 
-        try {
-            enc2 = hardwareMap.get(AnalogInput.class, "enc2");
-        } catch (Exception e) {
-            try {
-                enc2 = hardwareMap.get(AnalogInput.class, "aimer2");
-            } catch (Exception ex) {
-                enc2 = null;
-            }
-        }
+        telemetry.addData("Encoder 1", enc1 != null ? "found" : "MISSING (enc1)");
+        telemetry.addData("Encoder 2", enc2 != null ? "found" : "MISSING (enc2)");
+        telemetry.update();
+    }
 
-//        aimer1.setPosition(masterPosition);
-//        aimer2.setPosition(1.0 - masterPosition);
+    @Override
+    public void start() {
+        start1Deg = readDegrees(enc1);
+        start2Deg = readDegrees(enc2);
+        applyPositions();
     }
 
     @Override
     public void loop() {
-        // Single joystick control: gamepad1 left stick Y controls both servos in opposite directions
-        double input = -gamepad1.left_stick_y;
-        masterPosition += input * 0.005;
+        master += -gamepad1.left_stick_y * SPEED;
+        master = Math.max(0.0, Math.min(1.0, master));
+        applyPositions();
 
-        // Clamp master position bounds between 0.0 and 1.0
-        masterPosition = Math.max(0.0, Math.min(1.0, masterPosition));
+        double angle1 = readDegrees(enc1);
+        double angle2 = readDegrees(enc2);
 
-        // Opposite direction positions for connected servos
-        double pos1 = masterPosition;
-        double pos2 = 1.0 - masterPosition;
-
-        aimer1.setPosition(pos1);
-        aimer2.setPosition(pos2);
-
-        // Calculate Axon 12-bit ADC tick values (0 - 4095 ticks across 0 - 3.3V)
-        double v1 = enc1 != null ? enc1.getVoltage() : 0.0;
-        double v2 = enc2 != null ? enc2.getVoltage() : 0.0;
-
-        int ticks1 = (int) Math.round((v1 / 3.3) * 4095.0);
-        int ticks2 = (int) Math.round((v2 / 3.3) * 4095.0);
-
-        telemetry.addData("Master Position", "%.3f", masterPosition);
-        telemetry.addLine("--------------------");
-
-        telemetry.addData("Aimer 1 Position", "%.3f", pos1);
-        telemetry.addData("Aimer 1 Ticks", ticks1);
-        telemetry.addData("Aimer 1 Voltage", "%.3f V", v1);
-
-        telemetry.addLine("--------------------");
-
-        telemetry.addData("Aimer 2 Position", "%.3f (OPPOSITE)", pos2);
-        telemetry.addData("Aimer 2 Ticks", ticks2);
-        telemetry.addData("Aimer 2 Voltage", "%.3f V", v2);
-
+        telemetry.addData("Command", "%.3f  (%.1f deg of %.0f)", master, master * LIMIT_DEG, LIMIT_DEG);
+        telemetry.addLine();
+        addServoTelemetry("Axon 1", enc1, angle1, start1Deg);
+        telemetry.addLine();
+        addServoTelemetry("Axon 2", enc2, angle2, start2Deg);
         telemetry.update();
+    }
+
+    // ---------------- Helpers ----------------
+
+    private ServoImplEx setupServo(String name) {
+        ServoImplEx servo = hardwareMap.get(ServoImplEx.class, name);
+        servo.setPwmRange(new PwmControl.PwmRange(PWM_MIN_US, PWM_MAX_US));
+        // Limit travel to LIMIT_DEG: setPosition(0..1) now maps onto the first 180 deg
+        servo.scaleRange(0.0, LIMIT_DEG / FULL_RANGE_DEG);
+        return servo;
+    }
+
+    private void applyPositions() {
+        aimer1.setPosition(master);
+        aimer2.setPosition(1.0 - master); // mirrored: faces the other way
+    }
+
+    private double readDegrees(AnalogInput enc) {
+        if (enc == null) return 0;
+        return enc.getVoltage() / enc.getMaxVoltage() * ANALOG_RANGE_DEG;
+    }
+
+    private void addServoTelemetry(String label, AnalogInput enc, double angle, double startAngle) {
+        if (enc == null) {
+            telemetry.addData(label, "no encoder");
+            return;
+        }
+        // Signed travel since start, wrapped to -180..180
+        double delta = ((angle - startAngle + 540) % 360) - 180;
+
+        telemetry.addData(label + " Voltage", "%.3f V", enc.getVoltage());
+        telemetry.addData(label + " Ticks", "%d / 4095",
+                Math.round(enc.getVoltage() / enc.getMaxVoltage() * 4095.0));
+        telemetry.addData(label + " Angle", "%.1f deg", angle);
+        telemetry.addData(label + " From Start", "%+.1f deg", delta);
     }
 }

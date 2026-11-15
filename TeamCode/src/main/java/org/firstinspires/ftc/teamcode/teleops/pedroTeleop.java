@@ -1,17 +1,16 @@
 package org.firstinspires.ftc.teamcode.teleops;
 
-import com.pedropathing.drivetrain.DrivePowers;
-import com.pedropathing.follower.Follower;
-import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.math.Pose;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
-import org.firstinspires.ftc.teamcode.pedro.Constants;
-import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
-import org.firstinspires.ftc.teamcode.subsystems.intake.intakeServos;
-import org.firstinspires.ftc.teamcode.subsystems.transfer.Transfer;
-import org.firstinspires.ftc.teamcode.subsystems.turret.Shooter;
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.VoltageUnit;
+import org.firstinspires.ftc.teamcode.subsystems.turret.TurretConfig;
+import org.firstinspires.ftc.teamcode.subsystems.Robot;
+
+import java.util.List;
 
 /**
  * FieldCentricTeleOp - Field-centric mecanum drive using Pedro Pathing 3.
@@ -19,18 +18,22 @@ import org.firstinspires.ftc.teamcode.subsystems.turret.Shooter;
  * Controls (gamepad1):
  *   - Left Stick   : Field-relative translation (up = away from driver)
  *   - Right Stick X: Rotation
- *   - Left Trigger : Slow mode (0.4x)
+ *   - Left Trigger : Slow mode (0.4x) when > 0.5, transfer reverse when > 0.1
+ *   - Left Bumper  : Transfer forward
+ *   - Right Bumper : Intake forward
+ *   - Right Trigger: Intake reverse
  *   - Options / Back / Start : Re-zero field heading
- *   - Button A     : Toggle Servo Stopper (servostopper)
- *   - Button B     : Toggle Nectar Blocker (nectarblocker)
- *   - Button X     : Toggle Flower Arm (flowerarm)
- *   - Button Y     : Toggle Shooter ON/OFF
+ *   - A : Toggle Servo Stopper
+ *   - B : Toggle Nectar Blocker
+ *   - X : Toggle Flower Arm
+ *   - Y : Toggle Shooter ON/OFF
  */
 @TeleOp(name = "pedrofieldCentric", group = "Drive")
 public class pedroTeleop extends OpMode {
 
     private static final double SLOW_MODE_SCALE = 0.4;
     private static final double TRIGGER_THRESHOLD = 0.5;
+    private static final double MECHANISM_TRIGGER_THRESHOLD = 0.1;
     private static final double DEADBAND = 0.05;
 
     // Hold position automatically when the sticks are released
@@ -39,138 +42,185 @@ public class pedroTeleop extends OpMode {
     // Used if you don't carry a pose over from auto
     private static final Pose START_POSE = new Pose(0, 0, 0);
 
-    private Follower follower;
+    private Robot robot;
 
-    // Heading (rad) that counts as "field forward" for the driver
-    private double headingOffset = 0;
+    private boolean lastA, lastB, lastX, lastY;
+    private boolean lastDpadUp, lastDpadLeft, lastDpadRight;
 
-    private Intake intake;
-    private Transfer transfer;
-    private Shooter shooter;
-    private intakeServos servos;
-
-    private boolean shooterActive = false;
-
-    private boolean lastA = false;
-    private boolean lastB = false;
-    private boolean lastX = false;
-    private boolean lastY = false;
+    // --- Lynx bulk-cache flex diagnostics (delete this block + addBulkCacheTelemetry() later) ---
+    private List<LynxModule> hubs;
+    private long diagLoopCount = 0;
+    private long lastDiagNs = 0;
+    private double firstReadMs = 0;    // hub round-trip (first read after a cache clear)
+    private double cachedReadUs = 0;   // read served from the cache
+    private double[] hubVolts, hubAmps;
+    // -------------------------------------------------------------------------------------------
 
     @Override
     public void init() {
-        follower = Constants.create(hardwareMap);
-        follower.setPose(START_POSE);
-        follower.update();
-
-        intake = new Intake(hardwareMap);
-        transfer = new Transfer(hardwareMap);
-        shooter = new Shooter(hardwareMap);
-        servos = new intakeServos(hardwareMap);
-
+        robot = new Robot(hardwareMap, START_POSE);
+        hubs = hardwareMap.getAll(LynxModule.class);
+        telemetry.setMsTransmissionInterval(100); // telemetry is slow; don't send every loop
         telemetry.addData("Status", "Initialized");
         telemetry.update();
     }
 
     @Override
     public void start() {
-        follower.update();
-        headingOffset = follower.pose().heading();
+        robot.update();
+        robot.zeroHeading();
     }
 
     @Override
     public void loop() {
-        // Re-zero field heading without touching the localizer pose
-        if (gamepad1.options || gamepad1.back || gamepad1.start) {
-            headingOffset = follower.pose().heading();
-        }
+        handleDrive();
+        handleMechanisms();
+        handleToggles();
 
-        double scale = gamepad1.left_trigger > TRIGGER_THRESHOLD ? SLOW_MODE_SCALE : 1.0;
-
-        double forward = deadband(-gamepad1.left_stick_y) * scale;
-        double lateral = deadband(-gamepad1.left_stick_x) * scale;
-        double turn = deadband(-gamepad1.right_stick_x) * scale;
-
-        double fieldHeading = follower.pose().heading() - headingOffset;
-
-        DrivePowers powers = ManualDrive.fieldCentric(forward, lateral, turn, fieldHeading);
-
-        if (HOLD_ON_RELEASE) {
-            ManualDrive.driveOrHold(follower, powers);
-        } else {
-            follower.manual(powers);
-        }
-
-        follower.update();
-
-        // Transfer Controls
-        if (gamepad1.left_bumper) {
-            transfer.forward();
-        } else if (gamepad1.left_trigger > 0.1) {
-            transfer.reverse();
-        } else {
-            transfer.stop();
-        }
-
-        // Intake Controls
-        if (gamepad1.right_bumper) {
-            intake.forward();
-        } else if (gamepad1.right_trigger > 0.1) {
-            intake.reverse();
-        } else {
-            intake.stop();
-        }
-
-        // Servo Stopper toggle on A
-        if (gamepad1.a && !lastA) {
-            servos.toggleStopper();
-        }
-        lastA = gamepad1.a;
-
-        // Nectar Blocker toggle on B
-        if (gamepad1.b && !lastB) {
-            servos.toggleNectarBlocker();
-        }
-        lastB = gamepad1.b;
-
-        // Flower Arm toggle on X
-        if (gamepad1.x && !lastX) {
-            servos.toggleFlowerArm();
-        }
-        lastX = gamepad1.x;
-
-        // Shooter toggle on Y
-        if (gamepad1.y && !lastY) {
-            shooterActive = !shooterActive;
-        }
-        lastY = gamepad1.y;
-
-        if (shooterActive) {
-            shooter.setPower();
-        } else {
-            shooter.stop();
-        }
-
-        // Telemetry
-        Pose pose = follower.pose();
-        telemetry.addData("X (in)", "%.1f", pose.x());
-        telemetry.addData("Y (in)", "%.1f", pose.y());
-        telemetry.addData("Field Heading (deg)", "%.1f", Math.toDegrees(fieldHeading));
-        telemetry.addData("Slow Mode", scale < 1.0);
-        telemetry.addData("Servo Stopper (A)", servos.isStopperOpen() ? "OPEN" : "CLOSED");
-        telemetry.addData("Nectar Blocker (B)", servos.isNectarBlockerOpen() ? "OPEN" : "CLOSED");
-        telemetry.addData("Flower Arm (X)", servos.isFlowerArmOpen() ? "OPEN" : "CLOSED");
-        telemetry.addData("Shooter (Y)", shooterActive ? "ACTIVE" : "STOPPED");
-        telemetry.update();
+        robot.update();
+        updateTelemetry();
     }
 
     @Override
     public void stop() {
-        intake.stop();
-        transfer.stop();
-        shooter.stop();
+        robot.stop();
+    }
+
+    // ---------------- Input handling ----------------
+
+    private void handleDrive() {
+        if (gamepad1.options || gamepad1.back || gamepad1.start) {
+            robot.zeroHeading();
+        }
+
+        double scale = isSlowMode() ? SLOW_MODE_SCALE : 1.0;
+
+        robot.driveFieldCentric(
+                deadband(-gamepad1.left_stick_y) * scale,
+                deadband(-gamepad1.left_stick_x) * scale,
+                deadband(-gamepad1.right_stick_x) * scale,
+                HOLD_ON_RELEASE);
+    }
+
+    private void handleMechanisms() {
+        if (gamepad1.left_bumper) robot.setTransfer(1);
+        else if (gamepad1.left_trigger > MECHANISM_TRIGGER_THRESHOLD) robot.setTransfer(-1);
+        else robot.setTransfer(0);
+
+        if (gamepad1.right_bumper) robot.setIntake(1);
+        else if (gamepad1.right_trigger > MECHANISM_TRIGGER_THRESHOLD) robot.setIntake(-1);
+        else robot.setIntake(0);
+    }
+
+    private void handleToggles() {
+        if (gamepad1.a && !lastA) robot.toggleStopper();
+        if (gamepad1.b && !lastB) robot.toggleNectarBlocker();
+        if (gamepad1.x && !lastX) robot.toggleFlowerArm();
+        if (gamepad1.y && !lastY) robot.toggleShooter();
+
+        // Turret: dpad up toggles tracking, left/right trims the aim
+        if (gamepad1.dpad_up && !lastDpadUp) robot.turret.toggleTracking();
+        if (gamepad1.dpad_left && !lastDpadLeft) robot.turret.adjustTrim(TurretConfig.trimStepDeg);
+        if (gamepad1.dpad_right && !lastDpadRight) robot.turret.adjustTrim(-TurretConfig.trimStepDeg);
+
+        lastA = gamepad1.a;
+        lastB = gamepad1.b;
+        lastX = gamepad1.x;
+        lastY = gamepad1.y;
+        lastDpadUp = gamepad1.dpad_up;
+        lastDpadLeft = gamepad1.dpad_left;
+        lastDpadRight = gamepad1.dpad_right;
+    }
+
+    private void updateTelemetry() {
+        Pose pose = robot.getPose();
+        telemetry.addData("Loop Hz", "%.0f", robot.getLoopHz());
+        telemetry.addData("X (in)", "%.1f", pose.x());
+        telemetry.addData("Y (in)", "%.1f", pose.y());
+        telemetry.addData("Field Heading (deg)", "%.1f", Math.toDegrees(robot.getFieldHeading()));
+        telemetry.addData("Slow Mode", isSlowMode());
+        telemetry.addData("Servo Stopper (A)", robot.isStopperOpen() ? "OPEN" : "CLOSED");
+        telemetry.addData("Nectar Blocker (B)", robot.isNectarBlockerOpen() ? "OPEN" : "CLOSED");
+        telemetry.addData("Flower Arm (X)", robot.isFlowerArmOpen() ? "OPEN" : "CLOSED");
+        telemetry.addData("Shooter (Y)", robot.isShooterActive() ? "ACTIVE" : "STOPPED");
+        telemetry.addData("Turret Tracking (Dpad Up)", robot.turret.isTracking() ? "ON" : "OFF");
+        telemetry.addData("Turret Angle (deg)", "%.1f / +-%.1f", robot.turret.getTurretAngleDeg(), robot.turret.getMaxTurretAngleDeg());
+        telemetry.addData("Turret Trim (deg)", "%.1f", robot.turret.getTrimDeg());
+        addBulkCacheTelemetry();
+        telemetry.update();
+    }
+
+    // ---------------- Helpers ----------------
+
+    private boolean isSlowMode() {
+        return gamepad1.left_trigger > TRIGGER_THRESHOLD;
     }
 
     private static double deadband(double v) {
         return Math.abs(v) < DEADBAND ? 0 : v;
+    }
+
+    // ================= Lynx bulk-cache flex (safe to delete) =================
+
+    /**
+     * Prints Lynx bulk-caching diagnostics. The round-trip vs cached-read timing is sampled at
+     * 2 Hz: it clears the cache, times the first read (real hub transaction), then times a second
+     * read (served from cache). Robot.update() clears the cache again at the top of the next loop,
+     * so this doesn't affect the control loop.
+     */
+    private void addBulkCacheTelemetry() {
+        diagLoopCount++;
+        long now = System.nanoTime();
+
+        if (now - lastDiagNs > 500_000_000L) {
+            lastDiagNs = now;
+
+            for (LynxModule hub : hubs) hub.clearBulkCache();
+            long t0 = System.nanoTime();
+            robot.shooter.getShooterVel();
+            long t1 = System.nanoTime();
+            robot.shooter.getShooterVel();
+            long t2 = System.nanoTime();
+
+            double firstMs = (t1 - t0) / 1e6;
+            double cachedUs = (t2 - t1) / 1e3;
+            firstReadMs = firstReadMs == 0 ? firstMs : 0.7 * firstReadMs + 0.3 * firstMs;
+            cachedReadUs = cachedReadUs == 0 ? cachedUs : 0.7 * cachedReadUs + 0.3 * cachedUs;
+
+            // Voltage/current are separate hub commands, so they ride the same slow 2 Hz sample
+            if (hubVolts == null) {
+                hubVolts = new double[hubs.size()];
+                hubAmps = new double[hubs.size()];
+            }
+            for (int i = 0; i < hubs.size(); i++) {
+                hubVolts[i] = hubs.get(i).getInputVoltage(VoltageUnit.VOLTS);
+                hubAmps[i] = hubs.get(i).getCurrent(CurrentUnit.AMPS);
+            }
+        }
+
+        double hz = robot.getLoopHz();
+        double loopMs = hz > 0 ? 1000.0 / hz : 0;
+        double speedup = cachedReadUs > 0 ? (firstReadMs * 1000.0) / cachedReadUs : 0;
+        double ioSharePct = loopMs > 0 ? (firstReadMs / loopMs) * 100.0 : 0;
+
+        telemetry.addLine("=========== LYNX BULK CACHE ===========");
+        telemetry.addData("Hubs / Mode", "%d x %s", hubs.size(),
+                hubs.isEmpty() ? "n/a" : hubs.get(0).getBulkCachingMode());
+        telemetry.addData("Hub round-trip (1st read)", "%.3f ms", firstReadMs);
+        telemetry.addData("Cached read (2nd+ read)", "%.2f us", cachedReadUs);
+        telemetry.addData("Cache speedup", "%.0fx", speedup);
+        telemetry.addData("Loop time", "%.2f ms (%.0f Hz)", loopMs, hz);
+        telemetry.addData("Hub I/O share of loop", "%.1f %%", ioSharePct);
+        telemetry.addData("Loops (1 cache clear each)", diagLoopCount);
+
+        if (hubVolts != null) {
+            for (int i = 0; i < hubs.size(); i++) {
+                LynxModule hub = hubs.get(i);
+                telemetry.addData(
+                        String.format("Hub %d (addr %d%s)", i, hub.getModuleAddress(),
+                                hub.isParent() ? ", parent" : ""),
+                        "%.2f V  %.2f A", hubVolts[i], hubAmps[i]);
+            }
+        }
     }
 }

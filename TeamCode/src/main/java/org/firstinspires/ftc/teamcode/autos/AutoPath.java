@@ -1,27 +1,25 @@
 package org.firstinspires.ftc.teamcode.autos;
 
-import static com.pedropathing.api.Paths.*;
-import com.pedropathing.api.Paths;
-
-import com.pedropathing.api.PoseFactory;
-import com.pedropathing.follower.Follower;
-import com.pedropathing.math.Pose;
-import com.pedropathing.paths.Path;
-import com.pedropathing.ivy.Command;
-import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.*;
-import static com.pedropathing.ivy.groups.Groups.sequential;
+import static com.pedropathing.ivy.groups.Groups.*;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
-import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
-import org.firstinspires.ftc.teamcode.pedro.Constants;
+import com.pedropathing.api.PoseFactory;
+import com.pedropathing.api.Paths;
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.Scheduler;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+
+import org.firstinspires.ftc.teamcode.subsystems.Robot;
 
 @Autonomous(name = "AutoPath", group = "Autonomous")
-public class AutoPath extends LinearOpMode {
+public class AutoPath extends OpMode {
 
-    private Follower follower;
+    private Robot robot;
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
@@ -30,38 +28,55 @@ public class AutoPath extends LinearOpMode {
     private final Pose path1Control1 = poseFactory.of(105.9022, 26.092, 0);
     private final Pose path1Control2 = poseFactory.of(71.2916, 141.0968, 0);
 
-    // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                follow(follower, path1())
+                // Drive to path1 with intake running and turret tracking
+                parallel(
+                        follow(robot.follower, path1()),
+                        instant(() -> robot.setIntake(1)),
+                        instant(() -> robot.turret.setTracking(true))
+                ),
+
+                // Stop intake, spin up shooter, wait for speed, then feed
+                instant(() -> robot.setIntake(0)),
+                instant(() -> robot.shooter.setPower()),
+                waitUntil(() -> robot.shooter.atTargetVelocity()),
+                instant(() -> robot.setTransfer(1)),
+                waitMs(1500),
+                instant(() -> robot.setTransfer(0)),
+                instant(() -> robot.shooter.stop())
+
+                // Next leg: follow(robot.follower, path2()), ...
         );
     }
 
     @Override
-    public void runOpMode() {
-        Scheduler.reset();
-        follower = Constants.create(hardwareMap);
-        follower.setPose(start);
-        follower.update();
+    public void init() {
+        Scheduler.reset(); // Scheduler is static, so clear leftovers from the last OpMode
+        robot = new Robot(hardwareMap, start);
+        telemetry.addData("Status", "Initialized");
+        telemetry.update();
+    }
 
-        waitForStart();
+    @Override
+    public void start() {
         schedule(autoRoutine());
+    }
 
-        while (opModeIsActive()) {
-            follower.update();
-            Scheduler.execute();
+    @Override
+    public void loop() {
+        robot.update();      // clears bulk cache + updates follower/turret/shooter
+        Scheduler.execute();
 
-            telemetry.addData("x", follower.pose().x());
-            telemetry.addData("y", follower.pose().y());
-            telemetry.addData("heading", follower.pose().heading());
+        telemetry.addData("x", robot.getPose().x());
+        telemetry.addData("y", robot.getPose().y());
+        telemetry.addData("heading", robot.getPose().heading());
+        telemetry.update();
+    }
 
-            if (follower.currentPath() != null) {
-                telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
-                telemetry.addData("Path number", follower.pathIndex());
-            }
-
-            telemetry.update();
-        }
+    @Override
+    public void stop() {
+        robot.stop();
     }
 
     public Path path1() {

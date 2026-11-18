@@ -86,6 +86,7 @@ public class Robot {
         intake.stop();
         transfer.stop();
         shooter.stop();
+        turret.stop();
     }
 
     // ---------------- Drive ----------------

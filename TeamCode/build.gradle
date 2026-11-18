@@ -1,10 +1,11 @@
 buildscript {
     repositories {
+        google()
         mavenCentral()
         maven { url "https://repo.dairy.foundation/releases" }
     }
     dependencies {
-        classpath "dev.frozenmilk:Load:0.2.4"
+        classpath "dev.frozenmilk:Load:0.3.2"
     }
 }
 
@@ -35,5 +36,5 @@ repositories {
 
 dependencies {
     implementation project(':FtcRobotController')
-    implementation("dev.frozenmilk.sinister:Sloth:0.2.4")
+    implementation("dev.frozenmilk.sinister:Sloth:0.3.2")
 }

@@ -1,63 +1,30 @@
 package org.firstinspires.ftc.teamcode.subsystems.turret;
 
 import com.pedropathing.math.Pose;
-import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
+import java.util.function.DoubleSupplier;
 
 /**
- * Turret - two continuous-rotation Axon MAX servos (facing each other) driving a turret through
- * a gear train. Angle comes from each Axon's analog feedback (unwrapped across turns) and a
- * position PID drives both servos. The turret must be centered when this is constructed.
+ * Turret - two continuous-rotation Axon servos (facing each other) driving the turret.
+ * Angle comes from a REV Through Bore Encoder; position PID drives both servos.
+ *
+ * The encoder is plugged into the intake motor's encoder port, so its tick count is supplied
+ * by a DoubleSupplier (e.g. () -> intake.position()). The turret must be centered when this
+ * is constructed (or call rezero()).
  *
  * When tracking is on, it aims at (targetX, targetY) using the robot pose.
  */
 public class Turret {
 
-    /** One Axon's analog feedback, unwrapped so it counts full rotations. */
-    private static class Axis {
-        final AnalogInput enc;
-        double lastRaw, unwrapped, zero;
-
-        Axis(AnalogInput enc) {
-            this.enc = enc;
-            if (enc != null) {
-                lastRaw = readRaw();
-                unwrapped = lastRaw;
-                zero = unwrapped;
-            }
-        }
-
-        double readRaw() {
-            return enc.getVoltage() / enc.getMaxVoltage() * 360.0;
-        }
-
-        void update() {
-            if (enc == null) return;
-            double raw = readRaw();
-            double delta = raw - lastRaw;
-            if (delta > 180) delta -= 360;
-            if (delta < -180) delta += 360;
-            unwrapped += delta;
-            lastRaw = raw;
-        }
-        /** Total servo degrees turned since zero. */
-        double relative() {
-            return unwrapped - zero;
-        }
-
-        void rezero() {
-            zero = unwrapped;
-        }
-    }
-
     private final CRServo servo1;
     private final CRServo servo2;
-    private final Axis axis1;
-    private final Axis axis2;
+    private final DoubleSupplier encoderTicks;
     private final ElapsedTime timer = new ElapsedTime();
+
+    private double zeroTicks;
 
     private boolean tracking = false;
     private double trimDeg = 0;
@@ -68,18 +35,16 @@ public class Turret {
     private double integral = 0;
     private double lastOutput = 0;
 
-    public Turret(HardwareMap hardwareMap) {
+    public Turret(HardwareMap hardwareMap, DoubleSupplier encoderTicks) {
         servo1 = hardwareMap.get(CRServo.class, "aimer1");
         servo2 = hardwareMap.get(CRServo.class, "aimer2");
-        axis1 = new Axis(hardwareMap.tryGet(AnalogInput.class, "enc1"));
-        axis2 = new Axis(hardwareMap.tryGet(AnalogInput.class, "enc2"));
+        this.encoderTicks = encoderTicks;
+        zeroTicks = encoderTicks.getAsDouble();
         timer.reset();
     }
 
-    /** Call every loop with the latest robot pose. Must run fast so the encoders unwrap cleanly. */
+    /** Call every loop with the latest robot pose. */
     public void update(Pose robotPose) {
-        axis1.update();
-        axis2.update();
         angleDeg = measureTurretAngle();
 
         if (tracking) {
@@ -97,16 +62,10 @@ public class Turret {
     }
 
     private double measureTurretAngle() {
-        double sign2 = TurretConfig.servo2Inverted ? -1 : 1;
-        double sum = 0;
-        int n = 0;
-        if (axis1.enc != null) { sum += axis1.relative(); n++; }
-        if (axis2.enc != null) { sum += sign2 * axis2.relative(); n++; }
-        if (n == 0) return 0;
-
-        double servoDeg = sum / n;
-        double turretDeg = servoDeg / TurretConfig.gearRatio;
-        return TurretConfig.invertDirection ? -turretDeg : turretDeg;
+        double ticks = encoderTicks.getAsDouble() - zeroTicks;
+        double deg = ticks / TurretConfig.encoderTicksPerRev * 360.0
+                / TurretConfig.encoderRevsPerTurretRev;
+        return TurretConfig.invertEncoder ? -deg : deg;
     }
 
     private void runPid() {
@@ -168,8 +127,7 @@ public class Turret {
 
     /** Treat the current position as turret center (0 deg). */
     public void rezero() {
-        axis1.rezero();
-        axis2.rezero();
+        zeroTicks = encoderTicks.getAsDouble();
         angleDeg = 0;
         lastAngleDeg = 0;
         targetDeg = 0;
@@ -186,7 +144,7 @@ public class Turret {
     public void resetTrim() { trimDeg = 0; }
     public double getTrimDeg() { return trimDeg; }
 
-    /** Measured turret angle from the Axon feedback. */
+    /** Measured turret angle from the through bore encoder. */
     public double getTurretAngleDeg() { return angleDeg; }
     public double getTargetAngleDeg() { return targetDeg; }
     public double getOutput() { return lastOutput; }

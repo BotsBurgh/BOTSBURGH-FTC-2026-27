@@ -41,6 +41,7 @@ public class intakeServos {
     public void setStopperOpen(boolean open) {
         stopperOpen = open;
         if (servoStopper != null) {
+
             servoStopper.setPosition(stopperOpen ? STOPPER_OPEN : STOPPER_CLOSED);
         }
     }

@@ -26,8 +26,8 @@ import org.firstinspires.ftc.teamcode.config.TurretConfig;
  * Tuning: ShooterConfig and TurretConfig are live in Panels. Set TeleopConfig.tuningMode = true
  * for target-vs-actual telemetry on the shooter and turret.
  */
-@TeleOp(name = "pedrofieldCentric", group = "Drive")
-public class pedroTeleop extends OpMode {
+@TeleOp(name = "TeleopMain", group = "Drive")
+public class TeleopMain extends OpMode {
 
     private static final double TRIGGER_THRESHOLD = 0.5;
     private static final double MECHANISM_TRIGGER_THRESHOLD = 0.1;
@@ -50,7 +50,7 @@ public class pedroTeleop extends OpMode {
     public void init() {
         robot = new Robot(hardwareMap, START_POSE);
         edgeSlowdown = new FieldEdgeSlowdown();
-        telemetry.setMsTransmissionInterval(100); // telemetry is slow; don't send every loop
+        telemetry.setMsTransmissionInterval(250); // telemetry is slow; don't send every loop
         telemetry.addData("Status", "Initialized");
         telemetry.update();
     }

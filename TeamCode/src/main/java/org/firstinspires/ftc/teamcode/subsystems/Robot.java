@@ -54,7 +54,8 @@ public class Robot {
         transfer = new Transfer(hardwareMap);
         shooter = new Shooter(hardwareMap);
         servos = new intakeServos(hardwareMap);
-        turret = new Turret(hardwareMap);
+        // Through Bore Encoder is plugged into the intake motor's encoder port
+        turret = new Turret(hardwareMap, () -> intake.position());
     }
 
     // ---------------- Lifecycle ----------------

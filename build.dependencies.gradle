@@ -21,8 +21,10 @@ dependencies {
     implementation 'com.pedropathing:tuning:1.0.1'
     implementation 'com.pedropathing.ivy:pedro:1.1.1'
 
-    // Sloth-compatible Panels (replaces com.bylazar:fullpanels)
-    implementation 'com.bylazar.sloth:fullpanels:0.2.4+1.0.12'
+     implementation 'com.bylazar:docs:1.0.9'
+    implementation 'com.bylazar:fullpanels:1.0.20'
 
-    implementation 'com.skeletonarmyftc.marrow:core:1.2.1'
+
+
+    implementation 'com.skeletonarmyftc.marrow:core:1.2.5'
 }

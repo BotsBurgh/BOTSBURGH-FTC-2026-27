@@ -59,8 +59,10 @@ public class Turret {
             double dy = TurretConfig.targetY - robotPose.y();
 
             double fieldAngle = Math.toDegrees(Math.atan2(dy, dx));
-            double robotRelative = wrap180(fieldAngle - Math.toDegrees(robotPose.heading()));
-            double turretRelative = wrap180(robotRelative - TurretConfig.turretZeroOffsetDeg) + trimDeg;
+            // Wrap once, after the zero offset and trim are applied, so neither can push
+            // the final angle outside [-180, 180).
+            double turretRelative = wrapDegrees(fieldAngle - Math.toDegrees(robotPose.heading())
+                    - TurretConfig.turretZeroOffsetDeg + trimDeg);
 
             setTurretAngle(turretRelative);
         }
@@ -172,7 +174,14 @@ public class Turret {
 
     public double getMaxTurretAngleDeg() { return TurretConfig.turretLimitDeg; }
 
-    private static double wrap180(double deg) {
-        return ((deg + 540) % 360) - 180;
+    /** Wraps any angle (deg) into [-180, 180). */
+    private static double wrapDegrees(double degrees) {
+        double wrapped = degrees % 360.0;
+        if (wrapped >= 180.0) {
+            wrapped -= 360.0;
+        } else if (wrapped < -180.0) {
+            wrapped += 360.0;
+        }
+        return wrapped;
     }
 }

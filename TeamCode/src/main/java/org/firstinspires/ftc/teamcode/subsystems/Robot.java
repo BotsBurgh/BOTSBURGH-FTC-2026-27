@@ -149,6 +149,10 @@ public class Robot {
     public boolean isShooterActive() {
         return shooterActive;
     }
+    public void setShooter(boolean on) {
+        shooterActive = on;
+        applyShooter();
+    }
 
     private void applyShooter() {
         if (shooterActive) shooter.setPower();

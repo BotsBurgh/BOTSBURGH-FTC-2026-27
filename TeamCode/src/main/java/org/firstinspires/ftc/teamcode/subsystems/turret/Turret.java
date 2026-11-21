@@ -4,7 +4,9 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
+
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
+
 import java.util.function.DoubleSupplier;
 
 /**
@@ -26,6 +28,9 @@ public class Turret {
 
     private double zeroTicks;
 
+    // Off by default: a disabled turret never commands the servos, so OpModes that don't
+    // use it can't move it. Enable it explicitly (setEnabled(true)).
+    private boolean enabled = false;
     private boolean tracking = false;
     private double trimDeg = 0;
 
@@ -46,6 +51,8 @@ public class Turret {
     /** Call every loop with the latest robot pose. */
     public void update(Pose robotPose) {
         angleDeg = measureTurretAngle();
+
+        if (!enabled) return;
 
         if (tracking) {
             double dx = TurretConfig.targetX - robotPose.x();
@@ -135,6 +142,20 @@ public class Turret {
     }
 
     // ---------------- State ----------------
+
+    public void setEnabled(boolean on) {
+        if (on && !enabled) {
+            // Fresh start: no stale derivative/integral, and hold wherever it is right now
+            integral = 0;
+            lastAngleDeg = angleDeg;
+            targetDeg = Math.max(-getMaxTurretAngleDeg(), Math.min(getMaxTurretAngleDeg(), angleDeg));
+            timer.reset();
+        }
+        if (!on && enabled) stop();
+        enabled = on;
+    }
+
+    public boolean isEnabled() { return enabled; }
 
     public void toggleTracking() { tracking = !tracking; }
     public void setTracking(boolean on) { tracking = on; }

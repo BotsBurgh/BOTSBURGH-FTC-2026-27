@@ -157,6 +157,17 @@ public class Turret {
         enabled = on;
     }
 
+    //wraps the turret. basically limits
+    private static double wrapDegrees(double degrees) {
+        double wrapped = degrees % 360.0;
+        if (wrapped >= 180.0) {
+            wrapped -= 360.0;
+        } else if (wrapped < -180.0) {
+            wrapped += 360.0;
+        }
+        return wrapped;
+    }
+
     public boolean isEnabled() { return enabled; }
 
     public void toggleTracking() { tracking = !tracking; }
@@ -174,14 +185,5 @@ public class Turret {
 
     public double getMaxTurretAngleDeg() { return TurretConfig.turretLimitDeg; }
 
-    /** Wraps any angle (deg) into [-180, 180). */
-    private static double wrapDegrees(double degrees) {
-        double wrapped = degrees % 360.0;
-        if (wrapped >= 180.0) {
-            wrapped -= 360.0;
-        } else if (wrapped < -180.0) {
-            wrapped += 360.0;
-        }
-        return wrapped;
-    }
+
 }

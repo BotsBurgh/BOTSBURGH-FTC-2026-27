@@ -24,7 +24,7 @@ public class Transfer {
     // Full speed forward
     public void forward() {
         transfer.setPower(1.0);
-        transfer1.setPower(1.0);
+        transfer1.setPower(-1.0);
 
 
     }
@@ -32,7 +32,7 @@ public class Transfer {
     // Full speed reverse
     public void reverse() {
         transfer.setPower(-1.0);
-        transfer1.setPower(-1.0);
+        transfer1.setPower(1.0);
     }
 
     // Stop intake

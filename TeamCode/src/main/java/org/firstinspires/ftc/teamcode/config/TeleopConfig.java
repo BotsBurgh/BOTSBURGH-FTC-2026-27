@@ -13,7 +13,7 @@ public class TeleopConfig {
     public static double slowModeScale = 0.4;
 
     // ---- Field edge slowdown (Marrow zones) ----
-    public static boolean edgeSlowdownEnabled = true;
+    public static boolean edgeSlowdownEnabled = false;
     public static double fieldSize = 144;        // Pedro field, 0..144 on both axes
     public static double robotWidth = 16;        // inches, SET TO YOUR ROBOT
     public static double robotLength = 16;       // inches

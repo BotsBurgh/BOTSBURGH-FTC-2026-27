@@ -47,7 +47,7 @@ public class TeleopMain extends OpMode {
     private static final boolean HOLD_ON_RELEASE = false;
 
     // Used if you don't carry a pose over from auto
-    private static final Pose START_POSE = new Pose(7, 3, 0);
+    private static final Pose START_POSE = new Pose(7, 6, 0);
 
     private Robot robot;
     private FieldEdgeSlowdown edgeSlowdown;
@@ -110,7 +110,7 @@ public class TeleopMain extends OpMode {
                 // 3. Wait for speed (or timeout, or cancel)
                 waitUntil(() -> !shootActive
                         || robot.shooter.atTargetVelocity()
-                        || (System.nanoTime() - shootStartNs) / 1e9 > SHOOT_SPINUP_TIMEOUT_S),
+                        || (System.nanoTime() - shootStartNs) / 1e9 > SHOOT_SPINUP_TIMEOUT_S), //fancy snancy for 1 billion
                 // 4. Transfer on (skipped if cancelled meanwhile)
                 instant(() -> {
                     if (shootActive) robot.setTransfer(1);
@@ -182,13 +182,14 @@ public class TeleopMain extends OpMode {
         telemetry.addData("Shooter", robot.isShooterActive()
                 ? (robot.shooter.atTargetVelocity() ? "READY" : "SPINNING UP") : "OFF");
         telemetry.addData("Shoot sequence", shootActive ? "ACTIVE" : "idle");
+        telemetry.addLine("---- Shooter ----");
+        telemetry.addData("Target (ticks/s)", "%.0f", robot.shooter.getTargetVel());
+        telemetry.addData("Velocity (ticks/s)", "%.0f", robot.shooter.getShooterVel());
+        telemetry.addData("Error", "%.0f", robot.shooter.getTargetVel() - robot.shooter.getShooterVel());
 
         if (TeleopConfig.tuningMode) {
             Pose pose = robot.getPose();
-            telemetry.addLine("---- Shooter ----");
-            telemetry.addData("Target (ticks/s)", "%.0f", robot.shooter.getTargetVel());
-            telemetry.addData("Velocity (ticks/s)", "%.0f", robot.shooter.getShooterVel());
-            telemetry.addData("Error", "%.0f", robot.shooter.getTargetVel() - robot.shooter.getShooterVel());
+
 
             telemetry.addLine("---- Pose ----");
             telemetry.addData("X / Y (in)", "%.1f / %.1f", pose.x(), pose.y());

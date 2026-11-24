@@ -98,6 +98,11 @@ public class Turret {
         lastFaceNs = 0; // no derivative spike on the first loop
     }
 
+    public void startFaceGoal() {
+        facingGoal = true;
+        lastFaceNs = 0;
+    }
+
     public void cancelFaceGoal() { facingGoal = false; }
     public boolean isFacingGoal() { return facingGoal; }
     public double getFaceErrorDeg() { return faceErrDeg; }

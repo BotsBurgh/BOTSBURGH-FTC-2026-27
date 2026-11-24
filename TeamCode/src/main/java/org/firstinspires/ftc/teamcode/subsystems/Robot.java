@@ -104,7 +104,18 @@ public class Robot {
         return follower.pose();
     }
 
+    /** Toggle turning the whole robot to face the goal (dpad down). */
+    public void toggleFaceGoal() { turret.toggleFaceGoal(); }
+    public boolean isFacingGoal() { return turret.isFacingGoal(); }
+    public void startFaceGoal() { turret.startFaceGoal(); }
+    public void cancelFaceGoal() { turret.cancelFaceGoal(); }
+
+    /**
+     * Field-centric drive. While the face-goal assist is on, it replaces the rotation only;
+     * if the driver moves the rotation stick it cancels and the driver's input is used.
+     */
     public void driveFieldCentric(double forward, double lateral, double turn, boolean holdOnRelease) {
+        turn = turret.faceGoalTurn(follower.pose(), turn);
         DrivePowers powers = ManualDrive.fieldCentric(forward, lateral, turn, getFieldHeading());
         if (holdOnRelease) {
             ManualDrive.driveOrHold(follower, powers);
@@ -129,11 +140,29 @@ public class Robot {
         else intake.stop();
     }
 
+    /** Transfer motor 0 only. dir: 1 = forward, -1 = reverse, 0 = stop */
+    public void setTransfer0(int dir) {
+        if (dir > 0) transfer.forward0();
+        else if (dir < 0) transfer.reverse0();
+        else transfer.stop0();
+    }
+
+    /** Transfer motor 1 only. dir: 1 = forward, -1 = reverse, 0 = stop */
+    public void setTransfer1(int dir) {
+        if (dir > 0) transfer.forward1();
+        else if (dir < 0) transfer.reverse1();
+        else transfer.stop1();
+    }
+
     // ---------------- Servos ----------------
 
     public void toggleStopper()       { servos.toggleStopper(); }
     public void toggleNectarBlocker() { servos.toggleNectarBlocker(); }
     public void toggleFlowerArm()     { servos.toggleFlowerArm(); }
+
+    /** Move the nectar blocker servo by delta (position units, 0..1). Clamped in intakeServos. */
+    public void nudgeNectarBlocker(double delta) { servos.nudgeNectarBlocker(delta); }
+    public double getNectarBlockerPos()          { return servos.getNectarBlockerPos(); }
 
     public boolean isStopperOpen()       { return servos.isStopperOpen(); }
     public boolean isNectarBlockerOpen() { return servos.isNectarBlockerOpen(); }
@@ -146,12 +175,13 @@ public class Robot {
         applyShooter();
     }
 
-    public boolean isShooterActive() {
-        return shooterActive;
-    }
     public void setShooter(boolean on) {
         shooterActive = on;
         applyShooter();
+    }
+
+    public boolean isShooterActive() {
+        return shooterActive;
     }
 
     private void applyShooter() {

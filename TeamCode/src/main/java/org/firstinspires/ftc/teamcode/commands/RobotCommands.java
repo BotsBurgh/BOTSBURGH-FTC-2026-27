@@ -1,4 +1,106 @@
 package org.firstinspires.ftc.teamcode.commands;
 
+import static com.pedropathing.ivy.commands.Commands.instant;
+import static com.pedropathing.ivy.commands.Commands.waitUntil;
+import static com.pedropathing.ivy.groups.Groups.sequential;
+
+import com.pedropathing.ivy.Command;
+
+import org.firstinspires.ftc.teamcode.subsystems.Robot;
+
+/**
+ * Every Ivy command for the robot lives here, so OpModes just schedule them.
+ *
+ * Needs the shared Scheduler to be reset in init() and executed every loop (after
+ * robot.update()).
+ */
 public class RobotCommands {
+
+    // Give up waiting (and feed anyway) after this long if aim or flywheel never finish
+    private static final double SHOOT_TIMEOUT_S = 2.5;
+
+    // Give up on a standalone face-goal turn after this long
+    private static final double FACE_GOAL_TIMEOUT_S = 3.0;
+
+    private final Robot robot;
+
+    // While shooting, manual transfer control should be suspended so it isn't overridden
+    private boolean shooting = false;
+    private long shootStartNs = 0;
+    private long faceStartNs = 0;
+
+    public RobotCommands(Robot robot) {
+        this.robot = robot;
+    }
+
+    /** True from the start of the shoot sequence until stopShoot() runs. */
+    public boolean isShooting() {
+        return shooting;
+    }
+
+    // ---------------- Shoot ----------------
+
+    /**
+     * Shoot sequence: open stopper + auto-aim the robot at the goal + spin up the shooter
+     * (all at once), wait until it's aligned AND at speed (or times out), then transfer on.
+     */
+    public Command shoot() {
+        return sequential(
+                // 1. Open the servo stopper and start turning the robot toward the goal
+                instant(() -> {
+                    shooting = true;
+                    shootStartNs = System.nanoTime();
+                    if (!robot.isStopperOpen()) robot.toggleStopper();
+                    robot.startFaceGoal();
+                }),
+                // 2. Spin up the shooter (runs while the robot turns)
+                instant(() -> robot.setShooter(true)),
+                // 3. Wait until aimed + at speed (the aim assist ends itself when aligned;
+                //    driver rotation is locked out while shooting). Also exits on cancel/timeout.
+                waitUntil(() -> !shooting
+                        || (!robot.isFacingGoal() && robot.shooter.atTargetVelocity())
+                        || secondsSince(shootStartNs) > SHOOT_TIMEOUT_S),
+                // 4. Transfer on (skipped if cancelled meanwhile)
+                instant(() -> {
+                    if (shooting) robot.setTransfer(1);
+                })
+        );
+    }
+
+    /** Stops the shoot sequence: transfer off, shooter off, stopper closed, aim assist off. */
+    public Command stopShoot() {
+        return instant(() -> {
+            shooting = false;
+            robot.cancelFaceGoal();
+            robot.setTransfer(0);
+            robot.setShooter(false);
+            if (robot.isStopperOpen()) robot.toggleStopper();
+        });
+    }
+
+    // ---------------- Aim ----------------
+
+    /** Turn the whole robot to face the goal, then finish (or time out). */
+    public Command faceGoal() {
+        return sequential(
+                instant(() -> {
+                    faceStartNs = System.nanoTime();
+                    robot.startFaceGoal();
+                }),
+                waitUntil(() -> !robot.isFacingGoal()
+                        || secondsSince(faceStartNs) > FACE_GOAL_TIMEOUT_S),
+                instant(robot::cancelFaceGoal)
+        );
+    }
+
+    /** Cancels any face-goal turn in progress. */
+    public Command cancelFaceGoal() {
+        return instant(robot::cancelFaceGoal);
+    }
+
+    // ---------------- Helpers ----------------
+
+    private static double secondsSince(long startNs) {
+        return (System.nanoTime() - startNs) / 1e9;
+    }
 }

@@ -57,7 +57,9 @@ public class TurretConfig {
     public static double faceGoalMinPower = 0.08;     // breaks static friction near the target
     public static double faceGoalMaxTurn = 0.7;
     public static double faceGoalToleranceDeg = 2.0;  // done when within this
-    public static double faceGoalCancelInput = 0.1;   // driver rotation input that cancels it
+    // Driver rotation input that cancels it. Kept high enough that clicking the right stick
+    // (R3, which starts the shoot sequence) doesn't cancel the aim by nudging the stick.
+    public static double faceGoalCancelInput = 0.25;
     // Angle (deg, CCW+) from the robot's front to the direction the shooter fires. 0 = front.
     public static double faceGoalHeadingOffsetDeg = 0;
 }

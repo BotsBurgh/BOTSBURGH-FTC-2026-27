@@ -23,6 +23,9 @@ public class intakeServos {
     private boolean nectarBlockerOpen = false;
     private boolean flowerArmOpen = false;
 
+    // Current commanded nectar blocker position (kept in sync by the toggle and the nudge)
+    private double nectarPos = NECTAR_BLOCKER_CLOSED;
+
     public intakeServos(HardwareMap hardwareMap) {
         servoStopper = hardwareMap.get(Servo.class, "servostopper");
         nectarBlocker = hardwareMap.get(Servo.class, "nectarblocker");
@@ -52,9 +55,32 @@ public class intakeServos {
 
     public void setNectarBlockerOpen(boolean open) {
         nectarBlockerOpen = open;
+        nectarPos = nectarBlockerOpen ? NECTAR_BLOCKER_OPEN : NECTAR_BLOCKER_CLOSED;
         if (nectarBlocker != null) {
-            nectarBlocker.setPosition(nectarBlockerOpen ? NECTAR_BLOCKER_OPEN : NECTAR_BLOCKER_CLOSED);
+            nectarBlocker.setPosition(nectarPos);
         }
+    }
+
+    /**
+     * Move the nectar blocker by delta (position units), clamped between its closed and open
+     * limits. Used for fine adjustment from driver 2.
+     */
+    public void nudgeNectarBlocker(double delta) {
+        double lo = Math.min(NECTAR_BLOCKER_OPEN, NECTAR_BLOCKER_CLOSED);
+        double hi = Math.max(NECTAR_BLOCKER_OPEN, NECTAR_BLOCKER_CLOSED);
+        nectarPos = Math.max(lo, Math.min(hi, nectarPos + delta));
+
+        if (nectarBlocker != null) {
+            nectarBlocker.setPosition(nectarPos);
+        }
+
+        // Keep the open/closed flag meaningful: whichever limit it's nearer to
+        nectarBlockerOpen = Math.abs(nectarPos - NECTAR_BLOCKER_OPEN)
+                < Math.abs(nectarPos - NECTAR_BLOCKER_CLOSED);
+    }
+
+    public double getNectarBlockerPos() {
+        return nectarPos;
     }
 
     public void toggleFlowerArm() {

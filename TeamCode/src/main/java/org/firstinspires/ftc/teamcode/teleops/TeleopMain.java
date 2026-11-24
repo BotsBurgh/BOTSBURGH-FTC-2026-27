@@ -44,7 +44,7 @@ public class TeleopMain extends OpMode {
     private static final double SHOOT_SPINUP_TIMEOUT_S = 2.0;
 
     // Hold position automatically when the sticks are released
-    private static final boolean HOLD_ON_RELEASE = false;
+    private static final boolean HOLD_ON_RELEASE = true;
 
     // Used if you don't carry a pose over from auto
     private static final Pose START_POSE = new Pose(7, 6, 0);

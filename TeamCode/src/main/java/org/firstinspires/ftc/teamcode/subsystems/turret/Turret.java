@@ -1,73 +1,81 @@
 package org.firstinspires.ftc.teamcode.subsystems.turret;
 
 import com.pedropathing.math.Pose;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.hardware.PwmControl;
+import com.qualcomm.robotcore.hardware.ServoImplEx;
 
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
 
 import java.util.function.DoubleSupplier;
 
 /**
- * Turret - two continuous-rotation Axon servos (facing each other) driving the turret.
- * Angle comes from a REV Through Bore Encoder; position PID drives both servos.
+ * Turret - two Axon servos in SERVO MODE (facing each other) that hold the turret at its zero
+ * position forever. They are commanded to the hold positions as soon as this is built, and
+ * re-commanded only if the positions in TurretConfig change (live tuning in Panels).
  *
- * The encoder is plugged into the intake motor's encoder port, so its tick count is supplied
- * by a DoubleSupplier (e.g. () -> intake.position()). The turret must be centered when this
- * is constructed (or call rezero()).
+ * Tracking, trim and the PID are gone: the turret never aims. The old tracking methods are
+ * kept as no-ops so the OpModes still compile.
  *
- * When tracking is on, it aims at (targetX, targetY) using the robot pose.
+ * The Through Bore Encoder (read via the intake motor's encoder port) is kept for telemetry
+ * only: it reports the turret angle but does not control anything.
+ *
+ * Face-the-goal assist (turns the whole robot) still lives here.
  */
 public class Turret {
 
-    private final CRServo servo1;
-    private final CRServo servo2;
+    private static final int PWM_MIN_US = 500;
+    private static final int PWM_MAX_US = 2500;
+
+    private final ServoImplEx servo1;
+    private final ServoImplEx servo2;
     private final DoubleSupplier encoderTicks;
-    private final ElapsedTime timer = new ElapsedTime();
 
     private double zeroTicks;
+    private double angleDeg = 0; // measured turret angle (telemetry only)
 
-    // Off by default: a disabled turret never commands the servos, so OpModes that don't
-    // use it can't move it. Enable it explicitly (setEnabled(true)).
-    private boolean enabled = false;
-    private boolean tracking = false;
-    private double trimDeg = 0;
+    // Last positions sent, so we only write when they change
+    private double appliedPos1 = Double.NaN;
+    private double appliedPos2 = Double.NaN;
 
-    private double angleDeg = 0;   // measured turret angle, relative to center
-    private double targetDeg = 0;  // desired turret angle, relative to center
-    private double lastAngleDeg = 0;
-    private double integral = 0;
-    private double lastOutput = 0;
+    // ---- Whole-robot "face the goal" assist (turns the drivetrain, not the turret) ----
+    private boolean facingGoal = false;
+    private double lastFaceErrRad = 0;
+    private long lastFaceNs = 0;
+    private double faceErrDeg = 0;
 
     public Turret(HardwareMap hardwareMap, DoubleSupplier encoderTicks) {
-        servo1 = hardwareMap.get(CRServo.class, "aimer1");
-        servo2 = hardwareMap.get(CRServo.class, "aimer2");
+        servo1 = setup(hardwareMap, "aimer1");
+        servo2 = setup(hardwareMap, "aimer2");
         this.encoderTicks = encoderTicks;
         zeroTicks = encoderTicks.getAsDouble();
-        timer.reset();
+
+        applyHold(); // hold the zero position from the moment the robot is built (init)
     }
 
-    /** Call every loop with the latest robot pose. */
+    private static ServoImplEx setup(HardwareMap hardwareMap, String name) {
+        ServoImplEx servo = hardwareMap.get(ServoImplEx.class, name);
+        servo.setPwmRange(new PwmControl.PwmRange(PWM_MIN_US, PWM_MAX_US));
+        return servo;
+    }
+
+    /** Call every loop. Keeps the hold positions applied and updates the telemetry angle. */
     public void update(Pose robotPose) {
         angleDeg = measureTurretAngle();
+        applyHold();
+    }
 
-        if (!enabled) return;
-
-        if (tracking) {
-            double dx = TurretConfig.targetX - robotPose.x();
-            double dy = TurretConfig.targetY - robotPose.y();
-
-            double fieldAngle = Math.toDegrees(Math.atan2(dy, dx));
-            // Wrap once, after the zero offset and trim are applied, so neither can push
-            // the final angle outside [-180, 180).
-            double turretRelative = wrapDegrees(fieldAngle - Math.toDegrees(robotPose.heading())
-                    - TurretConfig.turretZeroOffsetDeg + trimDeg);
-
-            setTurretAngle(turretRelative);
+    private void applyHold() {
+        double p1 = TurretConfig.servo1HoldPos;
+        double p2 = TurretConfig.servo2HoldPos;
+        if (p1 != appliedPos1) {
+            servo1.setPosition(p1);
+            appliedPos1 = p1;
         }
-
-        runPid();
+        if (p2 != appliedPos2) {
+            servo2.setPosition(p2);
+            appliedPos2 = p2;
+        }
     }
 
     private double measureTurretAngle() {
@@ -77,87 +85,89 @@ public class Turret {
         return TurretConfig.invertEncoder ? -deg : deg;
     }
 
-    private void runPid() {
-        double dt = timer.seconds();
-        timer.reset();
-        if (dt <= 0 || dt > 0.25) dt = 0.02;
-
-        double error = targetDeg - angleDeg;
-
-        double derivative = -(angleDeg - lastAngleDeg) / dt; // on measurement: no kick on target change
-        lastAngleDeg = angleDeg;
-
-        double output;
-        if (Math.abs(error) <= TurretConfig.deadbandDeg) {
-            integral = 0;
-            output = 0;
-        } else {
-            if (TurretConfig.kI != 0) {
-                integral += error * dt;
-                double maxI = TurretConfig.integralLimit / Math.abs(TurretConfig.kI);
-                integral = Math.max(-maxI, Math.min(maxI, integral));
-            } else {
-                integral = 0;
-            }
-            output = TurretConfig.kP * error
-                    + TurretConfig.kI * integral
-                    + TurretConfig.kD * derivative
-                    + Math.copySign(TurretConfig.kS, error);
-        }
-
-        output = Math.max(-TurretConfig.maxPower, Math.min(TurretConfig.maxPower, output));
-
-        // Hard limit: never push further out past the travel limit
-        if (angleDeg >= TurretConfig.turretLimitDeg && output > 0) output = 0;
-        if (angleDeg <= -TurretConfig.turretLimitDeg && output < 0) output = 0;
-
-        lastOutput = output;
-        drive(output);
-    }
-
-    private void drive(double power) {
-        double p = TurretConfig.invertDirection ? -power : power;
-        servo1.setPower(p);
-        servo2.setPower(TurretConfig.servo2Inverted ? -p : p);
-    }
-
-    /** Aim the turret at an angle relative to center (deg, CCW+), clamped to its limits. */
-    public void setTurretAngle(double deg) {
-        double max = getMaxTurretAngleDeg();
-        targetDeg = Math.max(-max, Math.min(max, deg));
-    }
-
-    public void stop() {
-        lastOutput = 0;
-        integral = 0;
-        servo1.setPower(0);
-        servo2.setPower(0);
-    }
-
-    /** Treat the current position as turret center (0 deg). */
+    /** Treat the current encoder position as 0 deg (telemetry only). */
     public void rezero() {
         zeroTicks = encoderTicks.getAsDouble();
         angleDeg = 0;
-        lastAngleDeg = 0;
-        targetDeg = 0;
-        integral = 0;
     }
 
-    // ---------------- State ----------------
+    // ---------------- Face the goal (whole robot) ----------------
 
-    public void setEnabled(boolean on) {
-        if (on && !enabled) {
-            // Fresh start: no stale derivative/integral, and hold wherever it is right now
-            integral = 0;
-            lastAngleDeg = angleDeg;
-            targetDeg = Math.max(-getMaxTurretAngleDeg(), Math.min(getMaxTurretAngleDeg(), angleDeg));
-            timer.reset();
+    public void toggleFaceGoal() {
+        facingGoal = !facingGoal;
+        lastFaceNs = 0; // no derivative spike on the first loop
+    }
+
+    public void cancelFaceGoal() { facingGoal = false; }
+    public boolean isFacingGoal() { return facingGoal; }
+    public double getFaceErrorDeg() { return faceErrDeg; }
+
+    /**
+     * Turn command for the drivetrain that rotates the robot to face the goal.
+     * Pass the driver's own turn input: if they move the stick the assist cancels and their
+     * input is returned. Ends itself (and returns the driver's input) once aligned.
+     * Translation is untouched, so this only replaces rotation.
+     */
+    public double faceGoalTurn(Pose pose, double driverTurn) {
+        if (!facingGoal) return driverTurn;
+
+        if (Math.abs(driverTurn) > TurretConfig.faceGoalCancelInput) {
+            facingGoal = false;
+            return driverTurn;
         }
-        if (!on && enabled) stop();
-        enabled = on;
+
+        double goalHeading = Math.atan2(TurretConfig.targetY - pose.y(), TurretConfig.targetX - pose.x());
+        // + = rotate counterclockwise
+        faceErrDeg = wrapDegrees(Math.toDegrees(goalHeading - pose.heading())
+                - TurretConfig.faceGoalHeadingOffsetDeg);
+
+        if (Math.abs(faceErrDeg) < TurretConfig.faceGoalToleranceDeg) {
+            facingGoal = false;
+            return driverTurn;
+        }
+
+        double errRad = Math.toRadians(faceErrDeg);
+
+        long now = System.nanoTime();
+        double dt = lastFaceNs == 0 ? 0 : (now - lastFaceNs) / 1e9;
+        double deriv = (dt > 0 && dt < 0.25) ? (errRad - lastFaceErrRad) / dt : 0;
+        lastFaceNs = now;
+        lastFaceErrRad = errRad;
+
+        double out = TurretConfig.faceGoalKP * errRad
+                + TurretConfig.faceGoalKD * deriv
+                + Math.copySign(TurretConfig.faceGoalMinPower, errRad);
+
+        return Math.max(-TurretConfig.faceGoalMaxTurn, Math.min(TurretConfig.faceGoalMaxTurn, out));
     }
 
-    //wraps the turret. basically limits
+    // ---------------- Compatibility no-ops (turret is fixed at zero) ----------------
+
+    public void setEnabled(boolean on) { }
+    public boolean isEnabled() { return true; }
+
+    public void toggleTracking() { }
+    public void setTracking(boolean on) { }
+    public boolean isTracking() { return false; }
+
+    public void setTurretAngle(double deg) { }
+
+    public void adjustTrim(double deltaDeg) { }
+    public void resetTrim() { }
+    public double getTrimDeg() { return 0; }
+
+    /** Servos hold their position on their own; there is nothing to stop. */
+    public void stop() { }
+
+    // ---------------- Telemetry ----------------
+
+    /** Measured turret angle from the through bore encoder (telemetry only). */
+    public double getTurretAngleDeg() { return angleDeg; }
+    public double getTargetAngleDeg() { return 0; }
+    public double getOutput() { return 0; }
+
+    public double getMaxTurretAngleDeg() { return TurretConfig.turretLimitDeg; }
+
     private static double wrapDegrees(double degrees) {
         double wrapped = degrees % 360.0;
         if (wrapped >= 180.0) {
@@ -167,23 +177,4 @@ public class Turret {
         }
         return wrapped;
     }
-
-    public boolean isEnabled() { return enabled; }
-
-    public void toggleTracking() { tracking = !tracking; }
-    public void setTracking(boolean on) { tracking = on; }
-    public boolean isTracking() { return tracking; }
-
-    public void adjustTrim(double deltaDeg) { trimDeg += deltaDeg; }
-    public void resetTrim() { trimDeg = 0; }
-    public double getTrimDeg() { return trimDeg; }
-
-    /** Measured turret angle from the through bore encoder. */
-    public double getTurretAngleDeg() { return angleDeg; }
-    public double getTargetAngleDeg() { return targetDeg; }
-    public double getOutput() { return lastOutput; }
-
-    public double getMaxTurretAngleDeg() { return TurretConfig.turretLimitDeg; }
-
-
 }

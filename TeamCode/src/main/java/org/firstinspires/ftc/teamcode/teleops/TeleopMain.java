@@ -10,7 +10,6 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.commands.RobotCommands;
 import org.firstinspires.ftc.teamcode.config.TeleopConfig;
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
-import org.firstinspires.ftc.teamcode.subsystems.FieldEdgeSlowdown;
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
 
 /**
@@ -30,14 +29,14 @@ import org.firstinspires.ftc.teamcode.subsystems.Robot;
  *   Dpad Down                  : Turn the robot to face the goal (press again to cancel)
  *
  * Controls (gamepad2):
- *   Dpad Up / Down            : Move the nectar blocker servo (hold to keep moving)
+ *   Dpad Up / Down             : Move the nectar blocker servo (hold to keep moving)
  *
  * While the shoot sequence is running the right stick's rotation is disabled (R3 is a toggle
  * button, not a hold). Press R3 again to stop the sequence and get rotation back. Outside the
  * sequence, moving the right stick cancels a dpad-down aim.
  *
  * Goal position: TurretConfig.targetX / targetY (Pedro inches).
- * Tuning: ShooterConfig, TurretConfig and TeleopConfig are live in Panels.
+ * Shooter speed: ShooterConfig.targetVelocity (live in Panels).
  */
 @TeleOp(name = "TeleopMain", group = "Drive")
 public class TeleopMain extends OpMode {
@@ -54,8 +53,6 @@ public class TeleopMain extends OpMode {
 
     private Robot robot;
     private RobotCommands commands;
-    private FieldEdgeSlowdown edgeSlowdown;
-    private double edgeScale = 1.0;
 
     private boolean lastA, lastB, lastX, lastY;
     private boolean lastR3, lastDpadDown;
@@ -66,7 +63,6 @@ public class TeleopMain extends OpMode {
         Scheduler.reset(); // Scheduler is static: clear leftovers from the last OpMode
         robot = new Robot(hardwareMap, START_POSE);
         commands = new RobotCommands(robot);
-        edgeSlowdown = new FieldEdgeSlowdown();
         telemetry.setMsTransmissionInterval(250); // telemetry is slow; don't send every loop
         telemetry.addData("Status", "Initialized");
         telemetry.update();
@@ -102,8 +98,7 @@ public class TeleopMain extends OpMode {
             robot.zeroHeading();
         }
 
-        edgeScale = edgeSlowdown.getScale(robot.getPose());
-        double scale = (isSlowMode() ? TeleopConfig.slowModeScale : 1.0) * edgeScale;
+        double scale = isSlowMode() ? TeleopConfig.slowModeScale : 1.0;
 
         // While the shoot sequence is running, the rotation stick is ignored: the robot turns
         // only under the auto-aim, and stays put rotationally once aligned. Pressing R3 again
@@ -181,22 +176,18 @@ public class TeleopMain extends OpMode {
         telemetry.addData("Target (ticks/s)", "%.0f", robot.shooter.getTargetVel());
         telemetry.addData("Velocity (ticks/s)", "%.0f", robot.shooter.getShooterVel());
         telemetry.addData("Error", "%.0f", robot.shooter.getTargetVel() - robot.shooter.getShooterVel());
-
-        if (TeleopConfig.tuningMode) {
-            Pose pose = robot.getPose();
-
-            telemetry.addLine("---- Pose ----");
-            telemetry.addData("X / Y (in)", "%.1f / %.1f", pose.x(), pose.y());
-            telemetry.addData("Heading (deg)", "%.1f", Math.toDegrees(pose.heading()));
-            telemetry.addData("Goal X / Y (in)", "%.1f / %.1f", TurretConfig.targetX, TurretConfig.targetY);
-            telemetry.addData("Wall gap (in) / speed x", "%.1f / %.2f",
-                    edgeSlowdown.getDistanceToWall(), edgeScale);
-        }
+        telemetry.addData("Distance to goal (in)", "%.1f", distanceToGoal());
 
         telemetry.update();
     }
 
     // ---------------- Helpers ----------------
+
+    /** Straight-line distance (in) from the robot's pose to the goal. */
+    private double distanceToGoal() {
+        Pose p = robot.getPose();
+        return Math.hypot(TurretConfig.targetX - p.x(), TurretConfig.targetY - p.y());
+    }
 
     private boolean isSlowMode() {
         return gamepad1.left_trigger > TRIGGER_THRESHOLD;

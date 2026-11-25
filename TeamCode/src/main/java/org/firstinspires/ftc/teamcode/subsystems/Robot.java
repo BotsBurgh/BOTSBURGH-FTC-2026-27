@@ -141,18 +141,18 @@ public class Robot {
     }
 
     /** Transfer motor 0 only. dir: 1 = forward, -1 = reverse, 0 = stop */
-    public void setTransfer0(int dir) {
-        if (dir > 0) transfer.forward0();
-        else if (dir < 0) transfer.reverse0();
-        else transfer.stop0();
-    }
-
-    /** Transfer motor 1 only. dir: 1 = forward, -1 = reverse, 0 = stop */
-    public void setTransfer1(int dir) {
-        if (dir > 0) transfer.forward1();
-        else if (dir < 0) transfer.reverse1();
-        else transfer.stop1();
-    }
+//    public void setTransfer0(int dir) {
+//        if (dir > 0) transfer0.forward0();
+//        else if (dir < 0) transfer.reverse0();
+//        else transfer.stop0();
+//    }
+//
+//    /** Transfer motor 1 only. dir: 1 = forward, -1 = reverse, 0 = stop */
+//    public void setTransfer1(int dir) {
+//        if (dir > 0) transfer.forward1();
+//        else if (dir < 0) transfer.reverse1();
+//        else transfer.stop1();
+//    }
 
     // ---------------- Servos ----------------
 

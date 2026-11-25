@@ -94,7 +94,7 @@ public class TeleopMain extends OpMode {
     // ---------------- Input handling ----------------
 
     private void handleDrive() {
-        if (gamepad1.options || gamepad1.back || gamepad1.start) {
+        if (gamepad1.options) {
             robot.zeroHeading();
         }
 
@@ -131,8 +131,8 @@ public class TeleopMain extends OpMode {
     }
 
     private void handleToggles() {
-        if (gamepad1.a && !lastA) robot.toggleStopper();
-        if (gamepad1.b && !lastB) robot.toggleNectarBlocker();
+        if (gamepad2.a && !lastA) robot.toggleStopper();
+        if (gamepad2.b && !lastB) robot.toggleNectarBlocker();
         if (gamepad1.x && !lastX) robot.toggleFlowerArm();
         if (gamepad1.y && !lastY) robot.toggleShooter();
 

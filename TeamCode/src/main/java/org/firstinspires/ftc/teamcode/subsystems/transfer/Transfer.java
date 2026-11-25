@@ -28,7 +28,18 @@ public class Transfer {
 
 
     }
-
+    public void transfer0forward(){
+        transfer.setPower(1.0);
+    }
+    public void transfer0reverse(){
+        transfer.setPower(-1.0);
+    }
+    public void transfer1forward(){
+        transfer1.setPower(1.0);
+    }
+    public void transfer1reverse(){
+        transfer1.setPower(-1.0);
+    }
     // Full speed reverse
     public void reverse() {
         transfer.setPower(-1.0);
@@ -40,4 +51,5 @@ public class Transfer {
         transfer.setPower(0);
         transfer1.setPower(0);
     }
+
 }

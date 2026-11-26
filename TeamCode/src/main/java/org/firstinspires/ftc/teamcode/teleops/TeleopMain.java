@@ -1,7 +1,8 @@
 package org.firstinspires.ftc.teamcode.teleops;
 
 import static com.pedropathing.ivy.Scheduler.schedule;
-
+import com.bylazar.telemetry.PanelsTelemetry;
+import com.bylazar.telemetry.TelemetryManager;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -46,7 +47,7 @@ public class TeleopMain extends OpMode {
     private static final double DEADBAND = 0.05;
 
     // Hold position automatically when the sticks are released
-    private static final boolean HOLD_ON_RELEASE = false;
+    private static final boolean HOLD_ON_RELEASE = true;
 
     // Used if you don't carry a pose over from auto
     private static final Pose START_POSE = new Pose(7, 6, 0);
@@ -57,14 +58,14 @@ public class TeleopMain extends OpMode {
     private boolean lastA, lastB, lastX, lastY;
     private boolean lastR3, lastDpadDown;
     private long lastNectarNs = 0;
-
     @Override
     public void init() {
-        Scheduler.reset(); // Scheduler is static: clear leftovers from the last OpMode
+        Scheduler.reset(); //justclearing
         robot = new Robot(hardwareMap, START_POSE);
         commands = new RobotCommands(robot);
-        telemetry.setMsTransmissionInterval(250); // telemetry is slow; don't send every loop
+        telemetry.setMsTransmissionInterval(250); // sends telemetry ever 250 ms
         telemetry.addData("Status", "Initialized");
+//        panelsTelemetry = PanelsTelemetry.INSTANCE.getTelemetry();
         telemetry.update();
     }
 
@@ -164,6 +165,8 @@ public class TeleopMain extends OpMode {
     // ---------------- Telemetry ----------------
 
     private void updateTelemetry() {
+        Pose p = robot.getPose();
+
         telemetry.addData("Loop Hz", "%.0f", robot.getLoopHz());
         telemetry.addData("Shooter", robot.isShooterActive()
                 ? (robot.shooter.atTargetVelocity() ? "READY" : "SPINNING UP") : "OFF");
@@ -177,7 +180,9 @@ public class TeleopMain extends OpMode {
         telemetry.addData("Velocity (ticks/s)", "%.0f", robot.shooter.getShooterVel());
         telemetry.addData("Error", "%.0f", robot.shooter.getTargetVel() - robot.shooter.getShooterVel());
         telemetry.addData("Distance to goal (in)", "%.1f", distanceToGoal());
-
+        telemetry.addData("x",p.x());
+        telemetry.addData("y",p.y());
+        telemetry.addData("heading (deg)", "%.1f", Math.toDegrees(p.heading()));
         telemetry.update();
     }
 

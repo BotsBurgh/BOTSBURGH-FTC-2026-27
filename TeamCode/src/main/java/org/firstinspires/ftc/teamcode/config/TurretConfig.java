@@ -6,8 +6,8 @@ import com.bylazar.configurables.annotations.Configurable;
 public class TurretConfig {
 
     // Target (goal) position in Pedro field coordinates (inches), from 145 cm x / 110 cm y
-    public static double targetX = 145.0 / 2.54;  // ~57.09 in
-    public static double targetY = 110.0 / 2.54;  // ~43.31 in
+    public static double targetX = 60;  // ~57.09 in
+    public static double targetY = -60;  // ~43.31 in
 
     // ---- Through Bore Encoder (read through the intake motor's encoder port) ----
     public static double encoderTicksPerRev = 8192;      // REV Through Bore, quadrature
@@ -61,5 +61,5 @@ public class TurretConfig {
     // (R3, which starts the shoot sequence) doesn't cancel the aim by nudging the stick.
     public static double faceGoalCancelInput = 0.25;
     // Angle (deg, CCW+) from the robot's front to the direction the shooter fires. 0 = front.
-    public static double faceGoalHeadingOffsetDeg = 0;
+    public static double faceGoalHeadingOffsetDeg = 180;
 }

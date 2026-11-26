@@ -48,7 +48,7 @@ public class Robot {
 
         intake = new Intake(hardwareMap);
         transfer = new Transfer(hardwareMap);
-        shooter = new Shooter(hardwareMap);
+        shooter = new Shooter(hardwareMap, () -> follower.pose());
         servos = new intakeServos(hardwareMap);
         turret = new Turret(hardwareMap, () -> intake.position());
 

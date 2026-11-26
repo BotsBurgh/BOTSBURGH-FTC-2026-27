@@ -16,6 +16,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.pedropathing.paths.interpolator.Interpolator;
+import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
@@ -27,7 +28,7 @@ public class Sol1TipRed extends LinearOpMode {
     private Robot robot;
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
-
+//    public Robot(HardwareMap hardwareMap, Pose startPose) {
     private final Pose start = poseFactory.of(58.0032, 8.7284, 90);
     private final Pose shoot1 = poseFactory.of(58.1853, 9.2297, 90);
     private final Pose point2 = poseFactory.of(7.1934, 8.3771, 180);
@@ -62,7 +63,10 @@ public class Sol1TipRed extends LinearOpMode {
     @Override
     public void runOpMode() {
         Scheduler.reset();
+
+        robot = new Robot(hardwareMap,start);
         follower = Constants.create(hardwareMap);
+
         follower.setPose(start);
         follower.update();
 

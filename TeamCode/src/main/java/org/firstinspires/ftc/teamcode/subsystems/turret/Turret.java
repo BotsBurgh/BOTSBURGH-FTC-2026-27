@@ -49,6 +49,7 @@ public class Turret {
         servo2 = setup(hardwareMap, "aimer2");
         this.encoderTicks = encoderTicks;
         zeroTicks = encoderTicks.getAsDouble();
+//        Pose p = robot.getPose();
 
         applyHold(); // hold the zero position from the moment the robot is built (init)
     }
@@ -121,8 +122,21 @@ public class Turret {
             return driverTurn;
         }
 
-        double goalHeading = Math.atan2(TurretConfig.targetY - pose.y(), TurretConfig.targetX - pose.x());
-        // + = rotate counterclockwise
+        double targetX;
+        double targetY;
+
+        if (pose.x() > 67.67) {
+            targetX = TurretConfig.target2X;
+            targetY = TurretConfig.target2Y;
+        } else {
+            targetX = TurretConfig.targetX;
+            targetY = TurretConfig.targetY;
+        }
+
+        double goalHeading = Math.atan2(
+                targetY - pose.y(),
+                targetX - pose.x()
+        );        // + = rotate counterclockwise
         faceErrDeg = wrapDegrees(Math.toDegrees(goalHeading - pose.heading())
                 - TurretConfig.faceGoalHeadingOffsetDeg);
 

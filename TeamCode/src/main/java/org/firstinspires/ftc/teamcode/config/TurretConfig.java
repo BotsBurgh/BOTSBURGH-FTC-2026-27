@@ -1,13 +1,18 @@
 package org.firstinspires.ftc.teamcode.config;
-
+import com.pedropathing.math.Pose;
 import com.bylazar.configurables.annotations.Configurable;
 
 @Configurable
 public class TurretConfig {
 
     // Target (goal) position in Pedro field coordinates (inches), from 145 cm x / 110 cm y
-    public static double targetX = 60;  // ~57.09 in
-    public static double targetY = -60;  // ~43.31 in
+    public static double targetX = 51 ;
+    public static double targetY = -41;
+
+    public static double target2X = 87;
+    public static double target2Y = -47;
+
+
 
     // ---- Through Bore Encoder (read through the intake motor's encoder port) ----
     public static double encoderTicksPerRev = 8192;      // REV Through Bore, quadrature

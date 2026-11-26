@@ -1,8 +1,6 @@
 package org.firstinspires.ftc.teamcode.teleops;
 
 import static com.pedropathing.ivy.Scheduler.schedule;
-import com.bylazar.telemetry.PanelsTelemetry;
-import com.bylazar.telemetry.TelemetryManager;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -39,7 +37,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Robot;
  * Goal position: TurretConfig.targetX / targetY (Pedro inches).
  * Shooter speed: ShooterConfig.targetVelocity (live in Panels).
  */
-@TeleOp(name = "TeleopMain", group = "Drive")
+@TeleOp(name = "TeleopBlue", group = "Drive")
 public class TeleopMain extends OpMode {
 
     private static final double TRIGGER_THRESHOLD = 0.5;
@@ -47,7 +45,7 @@ public class TeleopMain extends OpMode {
     private static final double DEADBAND = 0.05;
 
     // Hold position automatically when the sticks are released
-    private static final boolean HOLD_ON_RELEASE = true;
+    private static final boolean HOLD_ON_RELEASE = false;
 
     // Used if you don't carry a pose over from auto
     private static final Pose START_POSE = new Pose(7, 6, 0);
@@ -191,7 +189,19 @@ public class TeleopMain extends OpMode {
     /** Straight-line distance (in) from the robot's pose to the goal. */
     private double distanceToGoal() {
         Pose p = robot.getPose();
-        return Math.hypot(TurretConfig.targetX - p.x(), TurretConfig.targetY - p.y());
+
+        double targetX;
+        double targetY;
+
+        if (p.x() > 67.67) {
+            targetX = TurretConfig.target2X;
+            targetY = TurretConfig.target2Y;
+        } else {
+            targetX = TurretConfig.targetX;
+            targetY = TurretConfig.targetY;
+        }
+
+        return Math.hypot(targetX - p.x(), targetY - p.y());
     }
 
     private boolean isSlowMode() {

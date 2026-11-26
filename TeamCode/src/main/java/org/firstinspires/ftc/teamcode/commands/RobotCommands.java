@@ -41,8 +41,8 @@ public class RobotCommands {
     // ---------------- Shoot ----------------
 
     /**
-     * Shoot sequence: open stopper + auto-aim the robot at the goal + spin up the shooter
-     * (all at once), wait until it's aligned AND at speed (or times out), then transfer on.
+     * Shoot sequence: open stopper+auto-aim the robot at the goal+spin up the shooter
+     * (in parallel), then wait until aligned and velocity of flywheel is within deadband and turn on transfer
      */
     public Command shoot() {
         return sequential(

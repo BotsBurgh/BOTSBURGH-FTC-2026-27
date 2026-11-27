@@ -144,6 +144,9 @@ public class Robot {
             follower.manual(powers);
         }
     }
+    public void resetPose(Pose pose) {
+        follower.setPose(pose);   // use whatever your Pedro follower field is called
+    }
 
     // ---------------- Transfer / Intake ----------------
 

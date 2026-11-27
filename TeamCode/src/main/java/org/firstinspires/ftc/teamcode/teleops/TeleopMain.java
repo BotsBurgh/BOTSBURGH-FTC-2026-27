@@ -40,7 +40,8 @@ import org.firstinspires.ftc.teamcode.config.PoseStorage;
  */
 @TeleOp(name = "TeleopBlue", group = "Drive")
 public class TeleopMain extends OpMode {
-
+    public static final Pose RESET_POSE_A = new Pose(8, 8, Math.toRadians(0));     // e.g. corner / wall A
+    public static final Pose RESET_POSE_B = new Pose(6, 7, Math.toRadians(90)); // e.g. corner / wall B
     private static final double TRIGGER_THRESHOLD = 0.5;
     private static final double MECHANISM_TRIGGER_THRESHOLD = 0.1;
     private static final double DEADBAND = 0.05;
@@ -57,6 +58,11 @@ public class TeleopMain extends OpMode {
     private boolean lastA, lastB, lastX, lastY;
     private boolean lastR3, lastDpadDown;
     private long lastNectarNs = 0;
+    private boolean lastA2 = false, lastB2 = false;
+
+    // in loop()
+    boolean a2 = gamepad2.a;
+    boolean b2 = gamepad2.b;
     @Override
     public void init() {
         Scheduler.reset(); //justclearing
@@ -136,6 +142,7 @@ public class TeleopMain extends OpMode {
         if (gamepad2.b && !lastB) robot.toggleNectarBlocker();
         if (gamepad1.x && !lastX) robot.toggleFlowerArm();
         if (gamepad1.y && !lastY) robot.toggleShooter();
+
 
         // Right stick button: start the shoot sequence (auto-aims), or stop it if running
         if (gamepad1.right_stick_button && !lastR3) {

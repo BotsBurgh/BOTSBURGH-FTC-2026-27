@@ -78,6 +78,7 @@ public class RobotCommands {
         });
     }
 
+
     // ---------------- Aim ----------------
 
     /** Turn the whole robot to face the goal, then finish (or time out). */
@@ -91,6 +92,20 @@ public class RobotCommands {
                         || secondsSince(faceStartNs) > FACE_GOAL_TIMEOUT_S),
                 instant(robot::cancelFaceGoal)
         );
+    }
+    // ---------------- Intake ----------------
+
+    public Command intake() {
+        return instant(() -> {
+            robot.setIntake(1);
+            robot.setTransfer0(1);
+        });
+    }
+    public Command stopIntake() {
+        return instant(() -> {
+            robot.setIntake(0);
+            robot.setTransfer0(0);
+        });
     }
 
     /** Cancels any face-goal turn in progress. */

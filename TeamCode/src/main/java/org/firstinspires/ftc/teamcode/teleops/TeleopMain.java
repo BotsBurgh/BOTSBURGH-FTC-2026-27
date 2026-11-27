@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.config.TeleopConfig;
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
 
+import org.firstinspires.ftc.teamcode.config.PoseStorage;
 /**
  * Main field-centric teleop (Pedro Pathing 3). The turret holds its zero position; aiming is
  * done by turning the whole robot. All Ivy commands live in RobotCommands.
@@ -45,7 +46,7 @@ public class TeleopMain extends OpMode {
     private static final double DEADBAND = 0.05;
 
     // Hold position automatically when the sticks are released
-    private static final boolean HOLD_ON_RELEASE = false;
+    private static final boolean HOLD_ON_RELEASE = true;
 
     // Used if you don't carry a pose over from auto
     private static final Pose START_POSE = new Pose(7, 6, 0);
@@ -59,7 +60,8 @@ public class TeleopMain extends OpMode {
     @Override
     public void init() {
         Scheduler.reset(); //justclearing
-        robot = new Robot(hardwareMap, START_POSE);
+        Pose teleopStart = PoseStorage.hasPose ? PoseStorage.pose : START_POSE;
+        robot = new Robot(hardwareMap, teleopStart);
         commands = new RobotCommands(robot);
         telemetry.setMsTransmissionInterval(250); // sends telemetry ever 250 ms
         telemetry.addData("Status", "Initialized");
@@ -193,7 +195,7 @@ public class TeleopMain extends OpMode {
         double targetX;
         double targetY;
 
-        if (p.x() > 67.67) {
+        if (p.x() > 72) {
             targetX = TurretConfig.target2X;
             targetY = TurretConfig.target2Y;
         } else {

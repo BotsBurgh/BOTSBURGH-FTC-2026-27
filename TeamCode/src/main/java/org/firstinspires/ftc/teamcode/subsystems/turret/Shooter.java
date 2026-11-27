@@ -1,6 +1,10 @@
 
 package org.firstinspires.ftc.teamcode.subsystems.turret;
 
+import static org.firstinspires.ftc.teamcode.config.ShooterConfig.IDLE_VELOCITY;
+import static org.firstinspires.ftc.teamcode.config.ShooterConfig.MAX_VELOCITY;
+import static org.firstinspires.ftc.teamcode.config.ShooterConfig.MIN_VELOCITY;
+
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -38,22 +42,23 @@ public class Shooter {
 
     public void stop() {
         enabled = false;
-        appliedTarget = Double.NaN;
-        shooter.setVelocity(0);
-        shooter.setPower(0);
+        // update() will drop the target to IDLE_VELOCITY on the next loop
     }
 
     public void update() {
         applyCoefficients();
 
-        if (enabled) {
-            double target = ShooterConfig.regression(robotPose.get());
+        double target = enabled
+                ? ShooterConfig.regression(robotPose.get())
+                : IDLE_VELOCITY;
 
-            if (target != appliedTarget) {
-                appliedTarget = target;
-                shooter.setVelocity(target);
-            }
+        target = Math.max(MIN_VELOCITY, Math.min(MAX_VELOCITY, target));
+
+        if (target != appliedTarget) {
+            appliedTarget = target;
+            shooter.setVelocity(target);
         }
+
     }
 
     private void applyCoefficients() {

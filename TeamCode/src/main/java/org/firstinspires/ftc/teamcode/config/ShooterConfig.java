@@ -6,13 +6,15 @@ import com.pedropathing.math.Pose;
 
 @Configurable
 public class ShooterConfig {
-
+    public static final double IDLE_VELOCITY = 900;
+    public static final double MIN_VELOCITY = 0;
+    public static final double MAX_VELOCITY = 1300;
     public static double kP = 415;
     public static double kI = 0.0;
     public static double kD = 0.00001;
     public static double kF = 13.8;
 
-    public static double velocityTolerance = 10;
+    public static double velocityTolerance = 5;
 
     public static double distanceToGoal(Pose p) {
         double targetX;

@@ -1,9 +1,4 @@
-
 package org.firstinspires.ftc.teamcode.subsystems.turret;
-
-import static org.firstinspires.ftc.teamcode.config.ShooterConfig.IDLE_VELOCITY;
-import static org.firstinspires.ftc.teamcode.config.ShooterConfig.MAX_VELOCITY;
-import static org.firstinspires.ftc.teamcode.config.ShooterConfig.MIN_VELOCITY;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -22,6 +17,7 @@ public class Shooter {
     private final Supplier<Pose> robotPose;
 
     private boolean enabled = false;
+    private boolean targetApplied = false; // true once update() has set the real shooting target
 
     private double appliedP = Double.NaN, appliedI, appliedD, appliedF;
     private double appliedTarget = Double.NaN;
@@ -38,27 +34,36 @@ public class Shooter {
 
     public void setPower() {
         enabled = true;
+        targetApplied = false;
     }
 
     public void stop() {
         enabled = false;
-        // update() will drop the target to IDLE_VELOCITY on the next loop
+        targetApplied = false;
+        // update() drops the target to IDLE_VELOCITY on the next loop
     }
 
     public void update() {
         applyCoefficients();
 
-        double target = enabled
-                ? ShooterConfig.regression(robotPose.get())
-                : IDLE_VELOCITY;
+        double target;
+        if (!enabled) {
+            target = ShooterConfig.IDLE_VELOCITY;
+        } else if (ShooterConfig.manualMode) {
+            target = ShooterConfig.manualVelocity;
+        } else {
+            target = ShooterConfig.regression(robotPose.get());
+        }
 
-        target = Math.max(MIN_VELOCITY, Math.min(MAX_VELOCITY, target));
+        target = Math.max(ShooterConfig.MIN_VELOCITY,
+                Math.min(ShooterConfig.MAX_VELOCITY, target));
 
         if (target != appliedTarget) {
             appliedTarget = target;
             shooter.setVelocity(target);
         }
 
+        if (enabled) targetApplied = true;
     }
 
     private void applyCoefficients() {
@@ -76,8 +81,8 @@ public class Shooter {
     }
 
     public boolean atTargetVelocity() {
-        return enabled && Math.abs(appliedTarget - getShooterVel())
-                <= ShooterConfig.velocityTolerance;
+        return enabled && targetApplied
+                && Math.abs(appliedTarget - getShooterVel()) <= ShooterConfig.velocityTolerance;
     }
 
     public double getShooterVel() {
@@ -85,7 +90,7 @@ public class Shooter {
     }
 
     public double getTargetVel() {
-        return enabled ? appliedTarget : 0;
+        return appliedTarget;
     }
 
     public boolean isEnabled() {

@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.commands;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.waitUntil;
 import static com.pedropathing.ivy.groups.Groups.sequential;
+import static com.pedropathing.ivy.commands.Commands.waitMs;
 
 import com.pedropathing.ivy.Command;
 
@@ -14,6 +15,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Robot;
  * Needs the shared Scheduler to be reset in init() and executed every loop (after
  * robot.update()).
  */
+
 public class RobotCommands {
 
     // Give up waiting (and feed anyway) after this long if aim or flywheel never finish
@@ -24,6 +26,7 @@ public class RobotCommands {
 
     private final Robot robot;
 
+
     // While shooting, manual transfer control should be suspended so it isn't overridden
     private boolean shooting = false;
     private long shootStartNs = 0;
@@ -31,6 +34,7 @@ public class RobotCommands {
 
     public RobotCommands(Robot robot) {
         this.robot = robot;
+
     }
 
     /** True from the start of the shoot sequence until stopShoot() runs. */
@@ -52,6 +56,7 @@ public class RobotCommands {
                     shootStartNs = System.nanoTime();
                     if (!robot.isStopperOpen()) robot.toggleStopper();
                     robot.startFaceGoal();
+
                 }),
                 // 2. Spin up the shooter (runs while the robot turns)
                 instant(() -> robot.setShooter(true)),
@@ -60,7 +65,9 @@ public class RobotCommands {
                 waitUntil(() -> !shooting
                         || (!robot.isFacingGoal() && robot.shooter.atTargetVelocity())
                         || secondsSince(shootStartNs) > SHOOT_TIMEOUT_S),
-                // 4. Transfer on (skipped if cancelled meanwhile)
+// 3b. Let the flywheel settle before feeding
+                waitMs(250),
+// 4. Transfer on (skipped if cancelled meanwhile)
                 instant(() -> {
                     if (shooting) robot.setTransfer(1);
                 })

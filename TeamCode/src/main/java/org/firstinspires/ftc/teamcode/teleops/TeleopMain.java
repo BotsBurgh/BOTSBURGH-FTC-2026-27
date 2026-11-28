@@ -40,17 +40,17 @@ import org.firstinspires.ftc.teamcode.config.PoseStorage;
  */
 @TeleOp(name = "TeleopBlue", group = "Drive")
 public class TeleopMain extends OpMode {
-    public static final Pose RESET_POSE_A = new Pose(8, 8, Math.toRadians(0));     // e.g. corner / wall A
-    public static final Pose RESET_POSE_B = new Pose(6, 7, Math.toRadians(90)); // e.g. corner / wall B
+    public static final Pose RESET_POSE_A = new Pose(102, 6.13, Math.toRadians(0));     // e.g. corner / wall A
+    public static final Pose RESET_POSE_B = new Pose(6, -7, Math.toRadians(90)); // e.g. corner / wall B
     private static final double TRIGGER_THRESHOLD = 0.5;
     private static final double MECHANISM_TRIGGER_THRESHOLD = 0.1;
     private static final double DEADBAND = 0.05;
 
     // Hold position automatically when the sticks are released
-    private static final boolean HOLD_ON_RELEASE = true;
+    private static final boolean HOLD_ON_RELEASE = false;
 
     // Used if you don't carry a pose over from auto
-    private static final Pose START_POSE = new Pose(7, 6, 0);
+    private static final Pose START_POSE = new Pose(7, -6, 0);
 
     private Robot robot;
     private RobotCommands commands;
@@ -59,10 +59,11 @@ public class TeleopMain extends OpMode {
     private boolean lastR3, lastDpadDown;
     private long lastNectarNs = 0;
     private boolean lastA2 = false, lastB2 = false;
+    private boolean lastReady = false;
 
     // in loop()
-    boolean a2 = gamepad2.a;
-    boolean b2 = gamepad2.b;
+//    boolean a2 = gamepad2.a;
+//    boolean b2 = gamepad2.b;
     @Override
     public void init() {
         Scheduler.reset(); //justclearing
@@ -85,11 +86,21 @@ public class TeleopMain extends OpMode {
     public void loop() {
         handleDrive();
         handleMechanisms();
+
         handleToggles();
 
         robot.update();
         Scheduler.execute();
         updateTelemetry();
+        boolean ready = commands.isShooting()
+                && !robot.isFacingGoal()
+                && robot.shooter.atTargetVelocity();
+
+        if (ready && !lastReady) {
+//            gamepad1.rumble(250);
+//            gamepad2.rumble(250);
+        }
+        lastReady = ready;
     }
 
     @Override

@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.autos;
 
 import static com.pedropathing.api.Paths.*;
 import com.pedropathing.api.Paths;
@@ -25,17 +25,18 @@ public class Sol2Tip extends LinearOpMode {
     private Robot robot;
     private Follower follower;
 
+    // How long to keep feeding after the robot is aimed and at speed (tune this)
+    private static final long FEED_MS = 3000;
+
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(58.0032, 8.7284, 90);
-    private final Pose shoot1 = poseFactory.of(58.0032, 9.9582, 90);
-    private final Pose garden = poseFactory.of(7.1934, 8.3771, 180);
-    private final Pose gardenSegment1Start = poseFactory.of(7.1934, 8.3771, 90);
-    private final Pose gardenSegment1End = poseFactory.of(7.1934, 8.3771, 180);
-    private final Pose gardenSegment2Start = poseFactory.of(7.1934, 8.3771, 180);
-    private final Pose gardenSegment2End = poseFactory.of(7.1934, 8.3771, 180);
-    private final Pose shoot2Start = poseFactory.of(7.1934, 8.3771, 180);
-    private final Pose shoot2 = poseFactory.of(51.082, 120.1931, 270);
+    private final Pose start = poseFactory.of(55, 7.65, 270);
+    private final Pose garden = poseFactory.of(9, 4, 180);
+    private final Pose gardenSegment1Start = poseFactory.of(9, 0, 180);
+    private final Pose gardenSegment1End = poseFactory.of(11, 0, 180);
+    private final Pose gardenSegment2Start = poseFactory.of(11, 4, 180);
+    private final Pose gardenSegment2End = poseFactory.of(11, 0, 180);
+    private final Pose shoot2 = poseFactory.of(51.082, 120.1931, 90);
     private final Pose shoot2Control1 = poseFactory.of(31.8624, 112.5827, 0);
     private final Pose angleTowardFlower1 = poseFactory.of(46.8935, 120.7394, 172.5686);
     private final Pose flower1 = poseFactory.of(46.7114, 129.2986, 91.2189);
@@ -43,20 +44,28 @@ public class Sol2Tip extends LinearOpMode {
     private final Pose shoot2_2 = poseFactory.of(58.7307, 121.832, 270);
     private final Pose park = poseFactory.of(12.6567, 116.9151, -173.9085);
 
+    // Spin up, aim, wait until at speed, feed for FEED_MS, then stop
+    private Command shootVolley() {
+        return sequential(
+                robot.commands.shoot(),   // waits for aim + flywheel at speed, then transfer on
+                waitMs(FEED_MS),
+                robot.commands.stopShoot()
+        );
+    }
+
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                robot.commands.shoot(),
-                follow(follower, shoot1()),
-                robot.commands.stopShoot(),
+                shootVolley(),
 
                 robot.commands.intake(),
                 follow(follower, garden()),
                 robot.commands.stopIntake(),
 
-                robot.commands.shoot(),
+                // Pre-spin while driving
+                instant(() -> robot.setShooter(true)),
                 follow(follower, shoot2()),
-                robot.commands.stopShoot(),
+                shootVolley(),
 
                 follow(follower, angleTowardFlower1()),
 
@@ -66,9 +75,9 @@ public class Sol2Tip extends LinearOpMode {
                 robot.commands.stopIntake(),
                 instant(() -> robot.toggleFlowerArm()),
 
-                robot.commands.shoot(),
+                instant(() -> robot.setShooter(true)),
                 follow(follower, shoot2_2()),
-                robot.commands.stopShoot(),
+                shootVolley(),
 
                 follow(follower, park())
         );
@@ -82,18 +91,22 @@ public class Sol2Tip extends LinearOpMode {
         follower = robot.follower;
 
         follower.setPose(start);
-        follower.update();
+        robot.zeroHeading();
+        follower.update();      // NOT robot.update(), that would run the shooter in init
 
         waitForStart();
         schedule(autoRoutine());
 
         while (opModeIsActive()) {
-            follower.update();
+            robot.update();          // runs follower, shooter, and aim assist
             Scheduler.execute();
 
             telemetry.addData("x", follower.pose().x());
             telemetry.addData("y", follower.pose().y());
             telemetry.addData("heading", follower.pose().heading());
+            telemetry.addData("Shooter target", robot.shooter.getTargetVel());
+            telemetry.addData("Shooter vel", robot.shooter.getShooterVel());
+            telemetry.addData("At speed", robot.shooter.atTargetVelocity());
 
             if (follower.currentPath() != null) {
                 telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
@@ -102,18 +115,19 @@ public class Sol2Tip extends LinearOpMode {
 
             telemetry.update();
         }
-    }
 
-    public Path shoot1() {
-        return Paths.line(start, shoot1).linear(start, shoot1);
+        Scheduler.reset();
+        robot.stop();
     }
 
     public Path garden() {
-        return Paths.line(shoot1, garden).heading(Interpolator.piecewise().until(0.2955, Interpolator.linear(gardenSegment1Start, gardenSegment1End)).until(1, Interpolator.linear(gardenSegment2Start, gardenSegment2End)));
+        return Paths.line(start, garden).heading(Interpolator.piecewise()
+                .until(0.2955, Interpolator.linear(gardenSegment1Start, gardenSegment1End))
+                .until(1, Interpolator.linear(gardenSegment2Start, gardenSegment2End)));
     }
 
     public Path shoot2() {
-        return Paths.curve(shoot2Start, shoot2Control1, shoot2).linear(shoot2Start, shoot2);
+        return Paths.curve(garden, shoot2Control1, shoot2).linear(garden, shoot2);
     }
 
     public Path angleTowardFlower1() {

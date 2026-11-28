@@ -6,11 +6,11 @@ import com.bylazar.configurables.annotations.Configurable;
 public class TurretConfig {
 
     // Target (goal) position in Pedro field coordinates (inches), from 145 cm x / 110 cm y
-    public static double targetX = 51 ;
-    public static double targetY = -41;
+    public static double targetX = 52 ;//51
+    public static double targetY = -50.5;//-41
 
-    public static double target2X = 87;
-    public static double target2Y = -47;
+    public static double target2X = 88.92; //87
+    public static double target2Y = -53.92;//-47
 
 
 

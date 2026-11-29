@@ -31,7 +31,11 @@ public class RobotCommands {
     private boolean shooting = false;
     private long shootStartNs = 0;
     private long faceStartNs = 0;
-
+    private boolean feeding = false;
+    /** True once the shoot sequence has passed its aim/speed check and started feeding. */
+    public boolean isFeeding() {
+        return feeding;
+    }
     public RobotCommands(Robot robot) {
         this.robot = robot;
 
@@ -53,23 +57,25 @@ public class RobotCommands {
                 // 1. Open the servo stopper and start turning the robot toward the goal
                 instant(() -> {
                     shooting = true;
+                    feeding = false;
                     shootStartNs = System.nanoTime();
                     if (!robot.isStopperOpen()) robot.toggleStopper();
                     robot.startFaceGoal();
-
                 }),
                 // 2. Spin up the shooter (runs while the robot turns)
                 instant(() -> robot.setShooter(true)),
-                // 3. Wait until aimed + at speed (the aim assist ends itself when aligned;
-                //    driver rotation is locked out while shooting). Also exits on cancel/timeout.
+                // 3. Wait until aimed + at speed. Also exits on cancel/timeout.
                 waitUntil(() -> !shooting
                         || (!robot.isFacingGoal() && robot.shooter.atTargetVelocity())
                         || secondsSince(shootStartNs) > SHOOT_TIMEOUT_S),
-// 3b. Let the flywheel settle before feeding
+                // 3b. Let the flywheel settle before feeding
                 waitMs(250),
-// 4. Transfer on (skipped if cancelled meanwhile)
+                // 4. Start feeding (skipped if cancelled meanwhile)
                 instant(() -> {
-                    if (shooting) robot.setTransfer(1);
+                    if (shooting) {
+                        feeding = true;
+                        robot.setTransfer(1);
+                    }
                 })
         );
     }
@@ -78,6 +84,7 @@ public class RobotCommands {
     public Command stopShoot() {
         return instant(() -> {
             shooting = false;
+            feeding = false;
             robot.cancelFaceGoal();
             robot.setTransfer(0);
             robot.setShooter(false);

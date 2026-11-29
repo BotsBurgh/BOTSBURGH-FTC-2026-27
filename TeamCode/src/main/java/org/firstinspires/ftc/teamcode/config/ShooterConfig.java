@@ -16,6 +16,7 @@ public class ShooterConfig {
     public static boolean manualMode = false;
     public static double manualVelocity = 1000;
     public static double velocityTolerance = 5;
+    public static boolean sotmEnabled = false;
 
     public static double distanceToGoal(Pose p) {
         double targetX;
@@ -35,5 +36,24 @@ public class ShooterConfig {
     public static double regression(Pose p) {
         double d = distanceToGoal(p);
         return -0.000864166 * d * d *d+ 0.219075 * d *d- 12.79361*d+1296.63566;
+    }//---SOTM---//
+    public static double releaseDelay = 0.10;   // s between "fire" and ball leaving, tune
+    public static double muzzleForward = 0;      // in, muzzle position relative to robot center
+    public static double muzzleLeft = 0;         // in
+    public static double tofBase = 0.30;         // s, tune
+    public static double tofPerInch = 0.004;     // s per inch, tune
+    public static double minShotDist = 20;       // in
+    public static double maxShotDist = 150;      // in
+
+    public static double flightTime(double d) { return tofBase + tofPerInch * d; }
+
+    public static double regressionFromDistance(double d) {
+        return -0.000864166 * d * d * d + 0.219075 * d * d -12.79361 * d + 1296.63566;
+    }
+
+    public static double[] goalFor(double x) {
+        return x > 67.67
+                ? new double[]{TurretConfig.target2X, TurretConfig.target2Y}
+                : new double[]{TurretConfig.targetX, TurretConfig.targetY};
     }
 }

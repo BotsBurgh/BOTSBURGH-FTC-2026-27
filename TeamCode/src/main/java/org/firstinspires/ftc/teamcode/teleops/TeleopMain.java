@@ -3,6 +3,8 @@ package org.firstinspires.ftc.teamcode.teleops;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
+import com.bylazar.telemetry.PanelsTelemetry;
+import com.bylazar.telemetry.TelemetryManager;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -58,6 +60,8 @@ public class TeleopMain extends OpMode {
     private boolean lastA, lastB, lastX, lastY;
     private boolean lastR3, lastDpadDown;
     private long lastNectarNs = 0;
+    private TelemetryManager panels;
+
     private boolean lastA2 = false, lastB2 = false;
     private boolean lastReady = false;
 
@@ -72,7 +76,7 @@ public class TeleopMain extends OpMode {
         commands = new RobotCommands(robot);
         telemetry.setMsTransmissionInterval(250); // sends telemetry ever 250 ms
         telemetry.addData("Status", "Initialized");
-//        panelsTelemetry = PanelsTelemetry.INSTANCE.getTelemetry();
+        panels = PanelsTelemetry.INSTANCE.getTelemetry();
         telemetry.update();
     }
 
@@ -184,7 +188,15 @@ public class TeleopMain extends OpMode {
 
     private void updateTelemetry() {
         Pose p = robot.getPose();
+        // ticks/s -> RPM. Set TICKS_PER_REV to your motor's (28 for a bare goBILDA/REV motor, times any gear ratio)
+        final double TICKS_PER_REV = 28;
+        double vel = robot.shooter.getShooterVel();
+        double tgt = robot.shooter.getTargetVel();
 
+        panels.addData("Target", robot.shooter.getTargetVel());
+        panels.addData("Actual", robot.shooter.getShooterVel());
+        panels.addData("Error", robot.shooter.getTargetVel() - robot.shooter.getShooterVel());
+        panels.update();
         telemetry.addData("Loop Hz", "%.0f", robot.getLoopHz());
         telemetry.addData("Shooter", robot.isShooterActive()
                 ? (robot.shooter.atTargetVelocity() ? "READY" : "SPINNING UP") : "OFF");

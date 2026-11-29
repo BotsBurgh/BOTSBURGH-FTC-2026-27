@@ -6,16 +6,16 @@ import com.pedropathing.math.Pose;
 
 @Configurable
 public class ShooterConfig {
-    public static double IDLE_VELOCITY = 900;
-    public static double MIN_VELOCITY = 500;
+    public static double IDLE_VELOCITY = 1000;
+    public static double MIN_VELOCITY = 0;
     public static double MAX_VELOCITY = 1300;
-    public static double kP = 376;
+    public static double kP = 415;
     public static double kI = 0.0;
     public static double kD = 0.00001;
     public static double kF = 13.8;
     public static boolean manualMode = false;
     public static double manualVelocity = 1000;
-    public static double velocityTolerance = 5;
+    public static double velocityTolerance = 10;
     public static boolean sotmEnabled = false;
 
     public static double distanceToGoal(Pose p) {
@@ -35,7 +35,7 @@ public class ShooterConfig {
 
     public static double regression(Pose p) {
         double d = distanceToGoal(p);
-        return -0.000864166 * d * d *d+ 0.219075 * d *d- 12.79361*d+1296.63566;
+        return -0.000864166 * d * d *d+ 0.219075 * d *d- 12.79361*d+1300.9839573;
     }//---SOTM---//
     public static double releaseDelay = 0.10;   // s between "fire" and ball leaving, tune
     public static double muzzleForward = 0;      // in, muzzle position relative to robot center

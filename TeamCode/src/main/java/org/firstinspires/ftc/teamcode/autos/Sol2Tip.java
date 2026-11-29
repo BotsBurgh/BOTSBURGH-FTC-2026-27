@@ -26,23 +26,23 @@ public class Sol2Tip extends LinearOpMode {
     private Follower follower;
 
     // How long to keep feeding after the robot is aimed and at speed (tune this)
-    private static final long FEED_MS = 3000;
+    private static final long FEED_MS =1250;
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(55, 7.65, 270);
-    private final Pose garden = poseFactory.of(9, 4, 180);
+    private final Pose garden = poseFactory.of(8, 4, 180);
     private final Pose gardenSegment1Start = poseFactory.of(9, 0, 180);
     private final Pose gardenSegment1End = poseFactory.of(11, 0, 180);
     private final Pose gardenSegment2Start = poseFactory.of(11, 4, 180);
     private final Pose gardenSegment2End = poseFactory.of(11, 0, 180);
-    private final Pose shoot2 = poseFactory.of(51.082, 120.1931, 90);
-    private final Pose shoot2Control1 = poseFactory.of(31.8624, 112.5827, 0);
-    private final Pose angleTowardFlower1 = poseFactory.of(46.8935, 120.7394, 172.5686);
-    private final Pose flower1 = poseFactory.of(46.7114, 129.2986, 91.2189);
-    private final Pose shoot2_2Start = poseFactory.of(46.7114, 129.2986, 90);
-    private final Pose shoot2_2 = poseFactory.of(58.7307, 121.832, 270);
-    private final Pose park = poseFactory.of(12.6567, 116.9151, -173.9085);
+    private final Pose shoot2 = poseFactory.of(22, 126, 128);
+    private final Pose shoot2Control1 = poseFactory.of(41.51, 104.75, 90);
+    private final Pose angleTowardFlower1 = poseFactory.of(48, 112, 93);
+    private final Pose flower1 = poseFactory.of(47, 121, 90);
+    private final Pose shoot2_2Start = poseFactory.of(46.7114, 121, 90);
+    private final Pose shoot2_2 = poseFactory.of(58.7307, 121.832, 90);
+    private final Pose park = poseFactory.of(17, 116.9151, -173.9085);
 
     // Spin up, aim, wait until at speed, feed for FEED_MS, then stop
     private Command shootVolley() {
@@ -52,15 +52,23 @@ public class Sol2Tip extends LinearOpMode {
                 robot.commands.stopShoot()
         );
     }
+    private Command intakee() {
+        return sequential(
+                robot.commands.intake(),   // waits for aim + flywheel at speed, then transfer on
+                waitMs(250),
+                robot.commands.stopShoot()
+        );
+    }
 
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
+                robot.commands.intake(),
                 shootVolley(),
 
-                robot.commands.intake(),
                 follow(follower, garden()),
-                robot.commands.stopIntake(),
+                waitMs(250),
+//                robot.commands.stopIntake(),
 
                 // Pre-spin while driving
                 instant(() -> robot.setShooter(true)),
@@ -69,17 +77,20 @@ public class Sol2Tip extends LinearOpMode {
 
                 follow(follower, angleTowardFlower1()),
 
-                robot.commands.intake(),
+//                robot.commands.intake(),
                 instant(() -> robot.toggleFlowerArm()),
+                waitMs(2000),
                 follow(follower, flower1()),
-                robot.commands.stopIntake(),
-                instant(() -> robot.toggleFlowerArm()),
+                waitMs(500),
+//                robot.commands.stopIntake(),
 
                 instant(() -> robot.setShooter(true)),
                 follow(follower, shoot2_2()),
+                instant(() -> robot.toggleFlowerArm()),
                 shootVolley(),
 
-                follow(follower, park())
+                follow(follower, park()),
+                robot.commands.stopIntake()
         );
     }
 

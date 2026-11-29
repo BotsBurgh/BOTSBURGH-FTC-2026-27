@@ -40,24 +40,24 @@ import org.firstinspires.ftc.teamcode.config.PoseStorage;
  * Goal position: TurretConfig.targetX / targetY (Pedro inches).
  * Shooter speed: ShooterConfig.targetVelocity (live in Panels).
  */
-@TeleOp(name = "TeleopBlue", group = "Drive")
+@TeleOp(name = "TeleMAIN", group = "Drive")
 public class TeleopMain extends OpMode {
     public static final Pose RESET_POSE_A = new Pose(102, 6.13, Math.toRadians(0));     // e.g. corner / wall A
-    public static final Pose RESET_POSE_B = new Pose(6, -7, Math.toRadians(90)); // e.g. corner / wall B
+    public static final Pose RESET_POSE_B = new Pose(6, -7, Math.toRadians(270)); // e.g. corner / wall B
     private static final double TRIGGER_THRESHOLD = 0.5;
     private static final double MECHANISM_TRIGGER_THRESHOLD = 0.1;
     private static final double DEADBAND = 0.05;
 
     // Hold position automatically when the sticks are released
-    private static final boolean HOLD_ON_RELEASE = false;
+    private static final boolean HOLD_ON_RELEASE = true;
 
     // Used if you don't carry a pose over from auto
-    private static final Pose START_POSE = new Pose(7, -6, 0);
+    private static final Pose START_POSE = new Pose(7, -6, Math.toRadians(270));
 
     private Robot robot;
     private RobotCommands commands;
 
-    private boolean lastA, lastB, lastX, lastY;
+    private boolean lastA, lastB, lastX, lastY, lastOptions;
     private boolean lastR3, lastDpadDown;
     private long lastNectarNs = 0;
     private TelemetryManager panels;
@@ -90,7 +90,7 @@ public class TeleopMain extends OpMode {
     public void loop() {
         handleDrive();
         handleMechanisms();
-
+        robot.commands.faceGoal();
         handleToggles();
 
         robot.update();
@@ -117,7 +117,7 @@ public class TeleopMain extends OpMode {
 
     private void handleDrive() {
         if (gamepad1.options) {
-            robot.zeroHeading();
+//            robot.zeroHeading();
         }
 
         double scale = isSlowMode() ? TeleopConfig.slowModeScale : 1.0;
@@ -158,7 +158,7 @@ public class TeleopMain extends OpMode {
         if (gamepad1.x && !lastX) robot.toggleFlowerArm();
         if (gamepad1.y && !lastY) robot.toggleShooter();
 
-
+        if (gamepad1.options &&!lastOptions) robot.resetPose(RESET_POSE_B);
         // Right stick button: start the shoot sequence (auto-aims), or stop it if running
         if (gamepad1.right_stick_button && !lastR3) {
             schedule(commands.isShooting() ? commands.stopShoot() : commands.shoot());
@@ -180,6 +180,7 @@ public class TeleopMain extends OpMode {
         lastB = gamepad1.b;
         lastX = gamepad1.x;
         lastY = gamepad1.y;
+        lastOptions = gamepad1.options;
         lastR3 = gamepad1.right_stick_button;
         lastDpadDown = gamepad1.dpad_down;
     }

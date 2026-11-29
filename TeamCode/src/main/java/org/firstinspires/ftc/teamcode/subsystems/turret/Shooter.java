@@ -109,4 +109,5 @@ public class Shooter {
     public boolean isEnabled() {
         return enabled;
     }
+
 }

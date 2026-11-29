@@ -69,7 +69,7 @@ public class RobotCommands {
                         || (!robot.isFacingGoal() && robot.shooter.atTargetVelocity())
                         || secondsSince(shootStartNs) > SHOOT_TIMEOUT_S),
                 // 3b. Let the flywheel settle before feeding
-                waitMs(250),
+                waitMs(50),
                 // 4. Start feeding (skipped if cancelled meanwhile)
                 instant(() -> {
                     if (shooting) {
@@ -79,7 +79,33 @@ public class RobotCommands {
                 })
         );
     }
-
+    public Command autoshoot() {
+        return sequential(
+                // 1. Open the servo stopper and start turning the robot toward the goal
+                instant(() -> {
+                    shooting = true;
+                    feeding = false;
+                    shootStartNs = System.nanoTime();
+                    if (!robot.isStopperOpen()) robot.toggleStopper();
+                    robot.startFaceGoal();
+                }),
+                // 2. Spin up the shooter (runs while the robot turns)
+                instant(() -> robot.setShooter(true)),
+                // 3. Wait until aimed + at speed. Also exits on cancel/timeout.
+                waitUntil(() -> !shooting
+                        || (!robot.isFacingGoal() && robot.shooter.atTargetVelocity())
+                        || secondsSince(shootStartNs) > SHOOT_TIMEOUT_S),
+                // 3b. Let the flywheel settle before feeding
+                waitMs(75),
+                // 4. Start feeding (skipped if cancelled meanwhile)
+                instant(() -> {
+                    if (shooting) {
+                        feeding = true;
+                        robot.setTransfer(1);
+                    }
+                })
+        );
+    }
     /** Stops the shoot sequence: transfer off, shooter off, stopper closed, aim assist off. */
     public Command stopShoot() {
         return instant(() -> {

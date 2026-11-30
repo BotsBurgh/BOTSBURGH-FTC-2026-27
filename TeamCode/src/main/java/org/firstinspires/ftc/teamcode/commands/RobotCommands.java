@@ -24,7 +24,7 @@ public class RobotCommands {
     // Give up on a standalone face-goal turn after this long
     private static final double FACE_GOAL_TIMEOUT_S = 3.0;
     private static final double AIM_TOL_RAD = Math.toRadians(2);
-    private static final double AIM_OFFSET = 0;   // Math.PI if the shooter faces the robot's back
+    private static final double AIM_OFFSET = Math.PI;   // Math.PI if the shooter faces the robot's back
 
     private final Robot robot;
     public double aimError() {
@@ -106,6 +106,7 @@ public class RobotCommands {
                     if (shooting) {
                         feeding = true;
                         robot.setTransfer(1);
+                        robot.setTransfer0(1);
                     }
                 })
         );

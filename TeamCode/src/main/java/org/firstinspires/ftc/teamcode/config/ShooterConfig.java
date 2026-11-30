@@ -10,13 +10,13 @@ public class ShooterConfig {
     public static boolean idleAtShotSpeed = true;   // false = old fixed IDLE_VELOCITY
     public static double MIN_VELOCITY = 0;
     public static double MAX_VELOCITY = 1300;
-    public static double kP = 415;
+    public static double kP = 385;
     public static double kI = 0.0;
     public static double kD = 0.00001;
-    public static double kF = 13.8;
+    public static double kF = 13.4;
     public static boolean manualMode = false;
     public static double manualVelocity = 1000;
-    public static double velocityTolerance = 10;
+        public static double velocityTolerance = 10;
     public static boolean sotmEnabled = false;
 
     public static double distanceToGoal(Pose p) {
@@ -42,7 +42,7 @@ public class ShooterConfig {
     public static double muzzleForward = 0;      // in, muzzle position relative to robot center
     public static double muzzleLeft = 0;         // in
     public static double tofBase = 0.30;         // s, tune
-    public static double tofPerInch = 0.004;     // s per inch, tune
+    public static double tofPerInch = 0.4;     // s per inch, tune
     public static double minShotDist = 20;       // in
     public static double maxShotDist = 150;      // in
 

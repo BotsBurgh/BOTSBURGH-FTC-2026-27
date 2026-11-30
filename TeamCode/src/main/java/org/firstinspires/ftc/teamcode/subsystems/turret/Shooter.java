@@ -4,12 +4,12 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
-import java.util.function.DoubleSupplier;
 
 import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.config.ShooterConfig;
 
+import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 
 public class Shooter {
@@ -20,6 +20,8 @@ public class Shooter {
 
     private boolean enabled = false;
     private boolean targetApplied = false; // true once update() has set the real shooting target
+
+    private double velocityTrim = 0;       // ticks/s added to the computed target
 
     private double appliedP = Double.NaN, appliedI, appliedD, appliedF;
     private double appliedTarget = Double.NaN;
@@ -38,6 +40,8 @@ public class Shooter {
         applyCoefficients();
     }
 
+    // ---------------- Enable / disable ----------------
+
     public void setPower() {
         enabled = true;
         targetApplied = false;
@@ -46,8 +50,17 @@ public class Shooter {
     public void stop() {
         enabled = false;
         targetApplied = false;
-        // update() drops the target to IDLE_VELOCITY on the next loop
+        // update() keeps the flywheel at shot speed (idleAtShotSpeed) or IDLE_VELOCITY
     }
+
+    // ---------------- Trim ----------------
+
+    public void adjustTrim(double delta) { velocityTrim += delta; }
+    public void setTrim(double trim)     { velocityTrim = trim; }
+    public void resetTrim()              { velocityTrim = 0; }
+    public double getTrim()              { return velocityTrim; }
+
+    // ---------------- Update ----------------
 
     public void update() {
         applyCoefficients();
@@ -67,6 +80,9 @@ public class Shooter {
             target = ShooterConfig.IDLE_VELOCITY;
         }
 
+        // Trim only affects shot speeds, not the fixed idle speed
+        if (enabled || ShooterConfig.idleAtShotSpeed) target += velocityTrim;
+
         target = Math.max(ShooterConfig.MIN_VELOCITY,
                 Math.min(ShooterConfig.MAX_VELOCITY, target));
 
@@ -77,6 +93,9 @@ public class Shooter {
 
         if (enabled) targetApplied = true;
     }
+
+    // ---------------- Aim ----------------
+
     /** Radians to turn (+ = CCW) to point at the goal. Uses the moving-shot angle when SOTM is on. */
     public double getAimError(Pose p, double aimOffsetRad) {
         double angle;
@@ -89,6 +108,13 @@ public class Shooter {
         double err = angle + aimOffsetRad - p.heading();
         return Math.atan2(Math.sin(err), Math.cos(err));   // wrap to [-pi, pi]
     }
+
+    public MovingShot getShot() {
+        return shot;
+    }
+
+    // ---------------- PIDF ----------------
+
     private void applyCoefficients() {
         if (ShooterConfig.kP != appliedP || ShooterConfig.kI != appliedI
                 || ShooterConfig.kD != appliedD || ShooterConfig.kF != appliedF) {
@@ -102,6 +128,8 @@ public class Shooter {
                     new PIDFCoefficients(appliedP, appliedI, appliedD, appliedF));
         }
     }
+
+    // ---------------- Getters ----------------
 
     public boolean atTargetVelocity() {
         return enabled && targetApplied
@@ -119,5 +147,4 @@ public class Shooter {
     public boolean isEnabled() {
         return enabled;
     }
-
 }

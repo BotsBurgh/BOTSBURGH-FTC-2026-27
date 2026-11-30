@@ -174,8 +174,10 @@ public class Robot {
         }
     }
     public void resetPose(Pose pose) {
+        cancelFaceGoal();
+        setTrackShot(false);
         follower.setPose(pose);
-        useFieldHeading();   // the new pose is trusted, so the drive frame follows it
+        useFieldHeading();
     }
 
     // ---------------- Transfer / Intake ----------------

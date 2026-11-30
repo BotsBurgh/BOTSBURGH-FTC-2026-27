@@ -42,14 +42,14 @@ import org.firstinspires.ftc.teamcode.config.PoseStorage;
  */
 @TeleOp(name = "TeleMAIN", group = "Drive")
 public class TeleopMain extends OpMode {
-    public static final Pose RESET_POSE_A = new Pose(102, 6.13, Math.toRadians(0));     // e.g. corner / wall A
+    public static final Pose RESET_POSE_A = new Pose(102, -6.13, Math.toRadians(270));     // e.g. corner / wall A
     public static final Pose RESET_POSE_B = new Pose(6, -7, Math.toRadians(270)); // e.g. corner / wall B
     private static final double TRIGGER_THRESHOLD = 0.5;
     private static final double MECHANISM_TRIGGER_THRESHOLD = 0.1;
     private static final double DEADBAND = 0.05;
 
     // Hold position automatically when the sticks are released
-    private static final boolean HOLD_ON_RELEASE = true;
+    private static final boolean HOLD_ON_RELEASE = false;
 
     // Used if you don't carry a pose over from auto
     private static final Pose START_POSE = new Pose(7, -6, Math.toRadians(270));
@@ -146,10 +146,6 @@ public class TeleopMain extends OpMode {
             else if (gamepad1.left_trigger > MECHANISM_TRIGGER_THRESHOLD) robot.setTransfer(-1);
             else robot.setTransfer(0);
         }
-        if (commands.isShooting() && commands.isFeeding()) {
-            boolean aimed = Math.abs(commands.aimError()) < Math.toRadians(2);
-            robot.setTransfer(aimed && robot.shooter.atTargetVelocity() ? 1 : 0);
-        }
         if (gamepad1.right_bumper) {
             robot.setIntake(1);
             if (!commands.isShooting()) robot.setTransfer0(1); // transfer 0 runs with the intake
@@ -161,8 +157,8 @@ public class TeleopMain extends OpMode {
     }
 
     private void handleToggles() {
-        if (gamepad2.a && !lastA) robot.toggleStopper();
-        if (gamepad2.b && !lastB) robot.toggleNectarBlocker();
+        if (gamepad1.a && !lastA) robot.toggleStopper();
+        if (gamepad1.b && !lastB) robot.toggleNectarBlocker();
         if (gamepad1.x && !lastX) robot.toggleFlowerArm();
         if (gamepad1.y && !lastY) robot.toggleShooter();
         if (gamepad1.share && !lastCreate) robot.resetPose(RESET_POSE_A);

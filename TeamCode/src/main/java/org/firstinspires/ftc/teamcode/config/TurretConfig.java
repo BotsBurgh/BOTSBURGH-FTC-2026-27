@@ -7,10 +7,10 @@ public class TurretConfig {
 
     // Target (goal) position in Pedro field coordinates (inches), from 145 cm x / 110 cm y
     public static double targetX = 52 ;//51
-    public static double targetY = -50.5;//-41
+    public static double targetY = -54.5;//-41
 
-    public static double target2X = 88.92; //87
-    public static double target2Y = -53.92;//-47
+    public static double target2X = 88; //87
+    public static double target2Y = -59;//-47
 
 
 
@@ -40,13 +40,13 @@ public class TurretConfig {
     public static double turretLimitDeg = 170;
 
     // Position PID (output = CR servo power, input = turret degrees)
-    public static double kP = 0.03;
+    public static double kP = 0.01;
     public static double kI = 0.0;
     public static double kD = 0.001;
     public static double kS = 0.05;          // minimum power to break static friction
     public static double integralLimit = 0.2;
-    public static double deadbandDeg = 0.3;  // no output inside this error
-    public static double maxPower = 0.5;     // raise after the first safe test
+    public static double deadbandDeg = 2;  // no output inside this error
+    public static double maxPower = 1.0;     // raise after the first safe test
 
     // Driver trim, adjusted with the dpad (deg)
     public static double trimStepDeg = 1.0;
@@ -57,11 +57,11 @@ public class TurretConfig {
 
     // ---- Face-the-goal assist: turns the whole robot toward the goal (turret not used) ----
     // Heading controller output is a turn command in [-1, 1]; error is in radians.
-    public static double faceGoalKP = 0.9;
+    public static double faceGoalKP = 0.7;
     public static double faceGoalKD = 0.05;
     public static double faceGoalMinPower = 0.08;     // breaks static friction near the target
     public static double faceGoalMaxTurn = 0.7;
-    public static double faceGoalToleranceDeg = 2.0;  // done when within this
+    public static double faceGoalToleranceDeg = 0.3;  // done when within this
     // Driver rotation input that cancels it. Kept high enough that clicking the right stick
     // (R3, which starts the shoot sequence) doesn't cancel the aim by nudging the stick.
     public static double faceGoalCancelInput = 0.25;

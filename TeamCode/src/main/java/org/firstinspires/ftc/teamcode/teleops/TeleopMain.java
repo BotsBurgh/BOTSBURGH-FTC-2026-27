@@ -57,11 +57,11 @@ public class TeleopMain extends OpMode {
     private Robot robot;
     private RobotCommands commands;
 
-    private boolean lastA, lastB, lastX, lastY, lastOptions;
+    private boolean lastA, lastB, lastX, lastY, lastOptions, lastCreate;
     private boolean lastR3, lastDpadDown;
     private long lastNectarNs = 0;
     private TelemetryManager panels;
-
+    private static final double AIM_KP = 1.5;
     private boolean lastA2 = false, lastB2 = false;
     private boolean lastReady = false;
 
@@ -83,14 +83,13 @@ public class TeleopMain extends OpMode {
     @Override
     public void start() {
         robot.update();
-        robot.zeroHeading();
+        robot.useFieldHeading();   // pose from auto is trusted, sideways start is fine
     }
 
     @Override
     public void loop() {
         handleDrive();
         handleMechanisms();
-        robot.commands.faceGoal();
         handleToggles();
 
         robot.update();
@@ -125,7 +124,13 @@ public class TeleopMain extends OpMode {
         // While the shoot sequence is running, the rotation stick is ignored: the robot turns
         // only under the auto-aim, and stays put rotationally once aligned. Pressing R3 again
         // stops the sequence and gives rotation back. Translation is never locked.
-        double turn = commands.isShooting() ? 0 : deadband(-gamepad1.right_stick_x) * scale;
+        double turn;
+        if (commands.isShooting()) {
+            double err = commands.aimError();
+            turn = Math.max(-1, Math.min(1, AIM_KP * err));   // AIM_KP ~1.5 to start
+        } else {
+            turn = deadband(-gamepad1.right_stick_x) * scale;
+        }
 
         robot.driveFieldCentric(
                 deadband(-gamepad1.left_stick_y) * scale,
@@ -141,7 +146,10 @@ public class TeleopMain extends OpMode {
             else if (gamepad1.left_trigger > MECHANISM_TRIGGER_THRESHOLD) robot.setTransfer(-1);
             else robot.setTransfer(0);
         }
-
+        if (commands.isShooting() && commands.isFeeding()) {
+            boolean aimed = Math.abs(commands.aimError()) < Math.toRadians(2);
+            robot.setTransfer(aimed && robot.shooter.atTargetVelocity() ? 1 : 0);
+        }
         if (gamepad1.right_bumper) {
             robot.setIntake(1);
             if (!commands.isShooting()) robot.setTransfer0(1); // transfer 0 runs with the intake
@@ -157,7 +165,7 @@ public class TeleopMain extends OpMode {
         if (gamepad2.b && !lastB) robot.toggleNectarBlocker();
         if (gamepad1.x && !lastX) robot.toggleFlowerArm();
         if (gamepad1.y && !lastY) robot.toggleShooter();
-
+        if (gamepad1.share && !lastCreate) robot.resetPose(RESET_POSE_A);
         if (gamepad1.options &&!lastOptions) robot.resetPose(RESET_POSE_B);
         // Right stick button: start the shoot sequence (auto-aims), or stop it if running
         if (gamepad1.right_stick_button && !lastR3) {
@@ -199,13 +207,6 @@ public class TeleopMain extends OpMode {
         panels.addData("Error", robot.shooter.getTargetVel() - robot.shooter.getShooterVel());
         panels.update();
         telemetry.addData("Loop Hz", "%.0f", robot.getLoopHz());
-        telemetry.addData("Shooter", robot.isShooterActive()
-                ? (robot.shooter.atTargetVelocity() ? "READY" : "SPINNING UP") : "OFF");
-        telemetry.addData("Shoot sequence", commands.isShooting() ? "ACTIVE" : "idle");
-        telemetry.addData("Nectar blocker pos", "%.2f", robot.getNectarBlockerPos());
-        telemetry.addData("Aim", robot.isFacingGoal()
-                ? String.format("TURNING (%.1f deg off)", robot.turret.getFaceErrorDeg()) : "idle");
-
         telemetry.addLine("---- Shooter ----");
         telemetry.addData("Target (ticks/s)", "%.0f", robot.shooter.getTargetVel());
         telemetry.addData("Velocity (ticks/s)", "%.0f", robot.shooter.getShooterVel());
@@ -214,6 +215,7 @@ public class TeleopMain extends OpMode {
         telemetry.addData("x",p.x());
         telemetry.addData("y",p.y());
         telemetry.addData("heading (deg)", "%.1f", Math.toDegrees(p.heading()));
+        telemetry.addData("savedPose", PoseStorage.pose);
         telemetry.update();
     }
 

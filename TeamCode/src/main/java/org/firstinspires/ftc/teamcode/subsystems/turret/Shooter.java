@@ -53,19 +53,18 @@ public class Shooter {
         applyCoefficients();
 
         double target;
-        if (!enabled) {
-            target = ShooterConfig.IDLE_VELOCITY;
-        } else if (ShooterConfig.manualMode) {
+        if (enabled && ShooterConfig.manualMode) {
             target = ShooterConfig.manualVelocity;
-        } else {
+        } else if (enabled || ShooterConfig.idleAtShotSpeed) {
+            // Same target whether shooting or idling, so the flywheel is always at shot speed
             Pose p = robotPose.get();
-            if (ShooterConfig.sotmEnabled) {
-                shot.update(p.x(), p.y(), p.heading(),
-                        velX.getAsDouble(), velY.getAsDouble(), omega.getAsDouble());
-            }
+            shot.update(p.x(), p.y(), p.heading(),
+                    velX.getAsDouble(), velY.getAsDouble(), omega.getAsDouble());
             target = (ShooterConfig.sotmEnabled && shot.isValid())
                     ? shot.getVelocity()
-                    : ShooterConfig.regression(p);   // original behavior
+                    : ShooterConfig.regression(p);
+        } else {
+            target = ShooterConfig.IDLE_VELOCITY;
         }
 
         target = Math.max(ShooterConfig.MIN_VELOCITY,
@@ -78,7 +77,18 @@ public class Shooter {
 
         if (enabled) targetApplied = true;
     }
-
+    /** Radians to turn (+ = CCW) to point at the goal. Uses the moving-shot angle when SOTM is on. */
+    public double getAimError(Pose p, double aimOffsetRad) {
+        double angle;
+        if (ShooterConfig.sotmEnabled && shot.isValid()) {
+            angle = shot.getFieldAngle();
+        } else {
+            double[] g = ShooterConfig.goalFor(p.x());
+            angle = Math.atan2(g[1] - p.y(), g[0] - p.x());
+        }
+        double err = angle + aimOffsetRad - p.heading();
+        return Math.atan2(Math.sin(err), Math.cos(err));   // wrap to [-pi, pi]
+    }
     private void applyCoefficients() {
         if (ShooterConfig.kP != appliedP || ShooterConfig.kI != appliedI
                 || ShooterConfig.kD != appliedD || ShooterConfig.kF != appliedF) {

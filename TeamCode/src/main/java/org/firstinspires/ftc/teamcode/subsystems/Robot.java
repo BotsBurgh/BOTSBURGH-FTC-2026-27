@@ -29,11 +29,25 @@ public class Robot {
 
     private double headingOffset = 0;
     private boolean shooterActive = false;
+    public static final double DRIVER_FORWARD_RAD = Math.toRadians(270);
 
     private final List<LynxModule> hubs;
 
     private long lastLoopNs = 0;
     private double loopHz = 0;
+    private static final double AIM_KP = 1.5;                  // tune
+    private static final double AIM_OFFSET = 0;                // Math.PI if the shooter faces the robot's back
+    private static final double AIM_DEADBAND = Math.toRadians(1);
+
+    private boolean trackingShot = false;
+
+    public void setTrackShot(boolean on) { trackingShot = on; }
+
+    /** Radians to turn (+ = CCW) to point at the live shot angle. */
+    public double getAimError() {
+        return shooter.getAimError(follower.pose(), AIM_OFFSET);
+    }
+
 
     public Robot(HardwareMap hardwareMap, Pose startPose) {
 
@@ -82,6 +96,7 @@ public class Robot {
         shooter.update();
     }
 
+
     public double getLoopHz() {
         return loopHz;
     }
@@ -98,7 +113,11 @@ public class Robot {
     // ---------------- Drive ----------------
 
     public void zeroHeading() {
-        headingOffset = follower.pose().heading();
+        headingOffset = follower.pose().heading() - DRIVER_FORWARD_RAD;  // manual re-zero: "robot faces forward right now"
+    }
+
+    public void useFieldHeading() {
+        headingOffset = DRIVER_FORWARD_RAD;   // trust the pose, no re-zero
     }
 
     public double getFieldHeading() {
@@ -134,7 +153,12 @@ public class Robot {
             boolean holdOnRelease
     ) {
 
-        turn = turret.faceGoalTurn(follower.pose(), turn);
+        if (trackingShot) {
+            double err = getAimError();
+            turn = Math.abs(err) < AIM_DEADBAND ? 0 : Math.max(-1, Math.min(1, AIM_KP * err));
+        } else {
+            turn = turret.faceGoalTurn(follower.pose(), turn);
+        }
 
         DrivePowers powers = ManualDrive.fieldCentric(
                 forward,
@@ -150,7 +174,8 @@ public class Robot {
         }
     }
     public void resetPose(Pose pose) {
-        follower.setPose(pose);   // use whatever your Pedro follower field is called
+        follower.setPose(pose);
+        useFieldHeading();   // the new pose is trusted, so the drive frame follows it
     }
 
     // ---------------- Transfer / Intake ----------------

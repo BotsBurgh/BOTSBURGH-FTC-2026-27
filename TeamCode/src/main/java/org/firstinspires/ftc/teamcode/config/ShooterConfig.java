@@ -7,6 +7,7 @@ import com.pedropathing.math.Pose;
 @Configurable
 public class ShooterConfig {
     public static double IDLE_VELOCITY = 1000;
+    public static boolean idleAtShotSpeed = true;   // false = old fixed IDLE_VELOCITY
     public static double MIN_VELOCITY = 0;
     public static double MAX_VELOCITY = 1300;
     public static double kP = 415;

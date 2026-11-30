@@ -23,8 +23,13 @@ public class RobotCommands {
 
     // Give up on a standalone face-goal turn after this long
     private static final double FACE_GOAL_TIMEOUT_S = 3.0;
+    private static final double AIM_TOL_RAD = Math.toRadians(2);
+    private static final double AIM_OFFSET = 0;   // Math.PI if the shooter faces the robot's back
 
     private final Robot robot;
+    public double aimError() {
+        return robot.shooter.getAimError(robot.getPose(), AIM_OFFSET);
+    }
 
 
     // While shooting, manual transfer control should be suspended so it isn't overridden
@@ -60,13 +65,12 @@ public class RobotCommands {
                     feeding = false;
                     shootStartNs = System.nanoTime();
                     if (!robot.isStopperOpen()) robot.toggleStopper();
-                    robot.startFaceGoal();
                 }),
                 // 2. Spin up the shooter (runs while the robot turns)
                 instant(() -> robot.setShooter(true)),
                 // 3. Wait until aimed + at speed. Also exits on cancel/timeout.
                 waitUntil(() -> !shooting
-                        || (!robot.isFacingGoal() && robot.shooter.atTargetVelocity())
+                        || (Math.abs(aimError()) < AIM_TOL_RAD && robot.shooter.atTargetVelocity())
                         || secondsSince(shootStartNs) > SHOOT_TIMEOUT_S),
                 // 3b. Let the flywheel settle before feeding
                 waitMs(50),
@@ -141,6 +145,7 @@ public class RobotCommands {
             robot.setTransfer0(1);
         });
     }
+
     public Command stopIntake() {
         return instant(() -> {
             robot.setIntake(0);

@@ -22,6 +22,16 @@ public class intakeServos {
     private boolean stopperOpen = false;
     private boolean nectarBlockerOpen = false;
     private boolean flowerArmOpen = false;
+    private final Servo light;
+
+    // Light positions (goBILDA RGB indicator). Verify on your hardware.
+    public static double LIGHT_RED = 0.277;
+    public static double LIGHT_GREEN = 0.5;
+    public static double LIGHT_PURPLE = 0.722;
+    public static double LIGHT_OFF = 0.0;
+    public static long PULSE_PERIOD_MS = 300;   // full on/off cycle while shooting
+
+    private double lastLightPos = -1;
 
     // Current commanded nectar blocker position (kept in sync by the toggle and the nudge)
     private double nectarPos = NECTAR_BLOCKER_CLOSED;
@@ -30,6 +40,7 @@ public class intakeServos {
         servoStopper = hardwareMap.get(Servo.class, "servostopper");
         nectarBlocker = hardwareMap.get(Servo.class, "nectarblocker");
         flowerArm = hardwareMap.get(Servo.class, "flowerarm");
+        light = hardwareMap.get(Servo.class, "light");   // change to your config name
 
         // Set initial positions
         setStopperOpen(false);
@@ -46,6 +57,23 @@ public class intakeServos {
         if (servoStopper != null) {
 
             servoStopper.setPosition(stopperOpen ? STOPPER_OPEN : STOPPER_CLOSED);
+        }
+    }
+    /** Purple pulse while shooting, otherwise red until up to speed, then green. */
+    public void updateLight(boolean shooting, boolean upToSpeed) {
+        if (light == null) return;
+
+        double pos;
+        if (shooting) {
+            boolean on = (System.currentTimeMillis() % PULSE_PERIOD_MS) < PULSE_PERIOD_MS / 2;
+            pos = on ? LIGHT_PURPLE : LIGHT_OFF;
+        } else {
+            pos = upToSpeed ? LIGHT_GREEN : LIGHT_RED;
+        }
+
+        if (Math.abs(pos - lastLightPos) > 0.001) {   // only write when it changes
+            light.setPosition(pos);
+            lastLightPos = pos;
         }
     }
 

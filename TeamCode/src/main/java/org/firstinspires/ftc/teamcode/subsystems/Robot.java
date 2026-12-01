@@ -29,17 +29,17 @@ public class Robot {
 
     private double headingOffset = 0;
     private boolean shooterActive = false;
-    public static final double DRIVER_FORWARD_RAD = Math.toRadians(270);
+    public static final double DRIVER_FORWARD_RAD = Math.toRadians(0);
 
     private final List<LynxModule> hubs;
 
     private long lastLoopNs = 0;
     private double loopHz = 0;
     private static final double AIM_KP = 1.5;                  // tune
-    private static final double AIM_OFFSET = 0;                // Math.PI if the shooter faces the robot's back
+    private static final double AIM_OFFSET = 180;                // Math.PI if the shooter faces the robot's back
     private static final double AIM_DEADBAND = Math.toRadians(1);
 
-    private boolean trackingShot = false;
+    private boolean trackingShot = true;
 
     public void setTrackShot(boolean on) { trackingShot = on; }
 
@@ -94,6 +94,7 @@ public class Robot {
         follower.update();
         turret.update(follower.pose());
         shooter.update();
+        servos.updateLight(commands.isShooting(), shooter.isUpToSpeed());
     }
 
 

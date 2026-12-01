@@ -147,4 +147,8 @@ public class Shooter {
     public boolean isEnabled() {
         return enabled;
     }
+    public boolean isUpToSpeed() {
+        return !Double.isNaN(appliedTarget)
+                && Math.abs(appliedTarget - getShooterVel()) <= ShooterConfig.velocityTolerance;
+    }
 }

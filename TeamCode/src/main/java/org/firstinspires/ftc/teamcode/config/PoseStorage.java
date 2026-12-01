@@ -5,7 +5,7 @@ import com.pedropathing.math.Pose;
 
 public class PoseStorage {
 
-    public static Pose pose = null;
+    public static Pose pose = new Pose(6, -7, Math.toRadians(0));
 
     public static boolean hasPose = false;
 }

@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.autos;
 
 import static com.pedropathing.api.Paths.*;
 import com.pedropathing.api.Paths;
+import org.firstinspires.ftc.teamcode.config.PoseStorage;
 
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
@@ -116,7 +117,8 @@ public class Sol2Tip extends LinearOpMode {
         while (opModeIsActive()) {
             robot.update();          // runs follower, shooter, and aim assist
             Scheduler.execute();
-
+            PoseStorage.pose = robot.getPose();   // keep it fresh in case auto is stopped early
+            PoseStorage.hasPose = true;
             telemetry.addData("x", follower.pose().x());
             telemetry.addData("y", follower.pose().y());
             telemetry.addData("heading", follower.pose().heading());
@@ -132,6 +134,8 @@ public class Sol2Tip extends LinearOpMode {
             telemetry.update();
         }
 
+        PoseStorage.pose = robot.getPose();
+        PoseStorage.hasPose = true;
         Scheduler.reset();
         robot.stop();
     }

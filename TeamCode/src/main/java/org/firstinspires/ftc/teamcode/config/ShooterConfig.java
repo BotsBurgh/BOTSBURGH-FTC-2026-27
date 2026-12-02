@@ -6,9 +6,9 @@ import com.pedropathing.math.Pose;
 
 @Configurable
 public class ShooterConfig {
-    public static double IDLE_VELOCITY = 1000;
-    public static boolean idleAtShotSpeed = true;   // false = old fixed IDLE_VELOCITY
-    public static double MIN_VELOCITY = 900;
+    public static double IDLE_VELOCITY = 0;
+    public static boolean idleAtShotSpeed = false;   // false = old fixed IDLE_VELOCITY
+    public static double MIN_VELOCITY = 0;
     public static double MAX_VELOCITY = 1300;
     public static double kP = 385;
     public static double kI = 0.0;
@@ -23,7 +23,7 @@ public class ShooterConfig {
         double targetX;
         double targetY;
 
-        if (p.x() > 67.67) {
+        if (p.y() > 67.67) {
             targetX = TurretConfig.target2X;
             targetY = TurretConfig.target2Y;
         } else {

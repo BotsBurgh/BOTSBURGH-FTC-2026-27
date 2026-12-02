@@ -7,10 +7,10 @@ public class TurretConfig {
 
     // Target (goal) position in Pedro field coordinates (inches), from 145 cm x / 110 cm y
     public static double targetX = 52 ;//51
-    public static double targetY = -54.5;//-41
+    public static double targetY = 54.5;//-41
 
-    public static double target2X = 88; //87
-    public static double target2Y = -59;//-47
+    public static double target2X = 59; //87
+    public static double target2Y = 88;//-47
 
 
 

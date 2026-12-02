@@ -105,7 +105,7 @@ public class Shooter {
             double[] g = ShooterConfig.goalFor(p.x());
             angle = Math.atan2(g[1] - p.y(), g[0] - p.x());
         }
-        double err = angle + aimOffsetRad - p.heading();
+        double err = angle - p.heading() - aimOffsetRad;
         return Math.atan2(Math.sin(err), Math.cos(err));   // wrap to [-pi, pi]
     }
 

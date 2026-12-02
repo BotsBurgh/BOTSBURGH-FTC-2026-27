@@ -8,6 +8,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.commands.RobotCommands;
+import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.intake.intakeServos;
@@ -35,19 +36,21 @@ public class Robot {
 
     private long lastLoopNs = 0;
     private double loopHz = 0;
-    private static final double AIM_KP = 1.5;                  // tune
-    private static final double AIM_OFFSET = 180;                // Math.PI if the shooter faces the robot's back
+    private static final double AIM_KP = 1.5;
     private static final double AIM_DEADBAND = Math.toRadians(1);
 
-    private boolean trackingShot = true;
+    private boolean trackingShot = false;
 
     public void setTrackShot(boolean on) { trackingShot = on; }
 
-    /** Radians to turn (+ = CCW) to point at the live shot angle. */
-    public double getAimError() {
-        return shooter.getAimError(follower.pose(), AIM_OFFSET);
+    private static double aimOffset() {
+        return Math.toRadians(TurretConfig.faceGoalHeadingOffsetDeg);
     }
 
+    /** Radians to turn (+ = CCW) to point at the live shot angle. */
+    public double getAimError() {
+        return shooter.getAimError(follower.pose(), aimOffset());
+    }
 
     public Robot(HardwareMap hardwareMap, Pose startPose) {
 

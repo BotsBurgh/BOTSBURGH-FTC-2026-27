@@ -42,8 +42,8 @@ import org.firstinspires.ftc.teamcode.config.PoseStorage;
  */
 @TeleOp(name = "TeleMAIN", group = "Drive")
 public class TeleopMain extends OpMode {
-    public static final Pose RESET_POSE_A = new Pose(102, 6.13, Math.toRadians(0));     // e.g. corner / wall A
-    public static final Pose RESET_POSE_B = new Pose(6, 7, Math.toRadians(0)); // e.g. corner / wall B
+    public static final Pose RESET_POSE_A = new Pose(102, 6.13, Math.toRadians(90));     // e.g. corner / wall A
+    public static final Pose RESET_POSE_B = new Pose(6, 7, Math.toRadians(90)); // e.g. corner / wall B
     private static final double TRIGGER_THRESHOLD = 0.5;
     private static final double MECHANISM_TRIGGER_THRESHOLD = 0.1;
     private static final double DEADBAND = 0.05;
@@ -52,7 +52,7 @@ public class TeleopMain extends OpMode {
     private static final boolean HOLD_ON_RELEASE = false;
 
     // Used if you don't carry a pose over from auto
-    private static final Pose START_POSE = new Pose(7, 6, Math.toRadians(0));
+    private static final Pose START_POSE = new Pose(7, 6, Math.toRadians(90));
 
     private Robot robot;
     private RobotCommands commands;

@@ -28,34 +28,21 @@ public class Robot {
     public final Turret turret;
     public final RobotCommands commands;
 
-    private double headingOffset = 0;
-    private boolean shooterActive = false;
     public static final double DRIVER_FORWARD_RAD = Math.toRadians(0);
 
+    private double headingOffset = 0;
     private final List<LynxModule> hubs;
 
     private long lastLoopNs = 0;
     private double loopHz = 0;
-    private static final double AIM_KP = 1.5;
-    private static final double AIM_DEADBAND = Math.toRadians(1);
 
-    private boolean trackingShot = false;
-
-    public void setTrackShot(boolean on) { trackingShot = on; }
-
-    private static double aimOffset() {
-        return Math.toRadians(TurretConfig.faceGoalHeadingOffsetDeg);
-    }
-
-    /** Radians to turn (+ = CCW) to point at the live shot angle. */
-    public double getAimError() {
-        return shooter.getAimError(follower.pose(), aimOffset());
-    }
+    // Aim state
+    private boolean aiming = false;
+    private double lastErr = 0;
+    private long lastAimNs = 0;
 
     public Robot(HardwareMap hardwareMap, Pose startPose) {
-
         hubs = hardwareMap.getAll(LynxModule.class);
-
         for (LynxModule hub : hubs) {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
         }
@@ -65,14 +52,9 @@ public class Robot {
 
         intake = new Intake(hardwareMap);
         transfer = new Transfer(hardwareMap);
-        shooter = new Shooter(
-                hardwareMap,
-                () -> follower.pose(),
-                () -> follower.velocity().vx,      // in/s, field frame
-                () -> follower.velocity().vy,      // in/s, field frame
-                () -> follower.velocity().omega);  // rad/s
+        shooter = new Shooter(hardwareMap, () -> follower.pose());
+        turret = new Turret(hardwareMap);
         servos = new intakeServos(hardwareMap);
-        turret = new Turret(hardwareMap, () -> intake.position());
 
         commands = new RobotCommands(this);
     }
@@ -80,108 +62,94 @@ public class Robot {
     // ---------------- Lifecycle ----------------
 
     public void update() {
-
-        for (LynxModule hub : hubs) {
-            hub.clearBulkCache();
-        }
+        for (LynxModule hub : hubs) hub.clearBulkCache();
 
         long now = System.nanoTime();
-
         if (lastLoopNs != 0) {
             double instHz = 1e9 / (now - lastLoopNs);
             loopHz = loopHz == 0 ? instHz : 0.9 * loopHz + 0.1 * instHz;
         }
-
         lastLoopNs = now;
 
         follower.update();
-        turret.update(follower.pose());
+        turret.update();
         shooter.update();
         servos.updateLight(commands.isShooting(), shooter.isUpToSpeed());
     }
 
-
-    public double getLoopHz() {
-        return loopHz;
-    }
+    public double getLoopHz() { return loopHz; }
 
     public void stop() {
-        shooterActive = false;
-
+        aiming = false;
+        shooter.setEnabled(false);
         intake.stop();
         transfer.stop();
-        shooter.stop();
-        turret.stop();
     }
 
     // ---------------- Drive ----------------
 
     public void zeroHeading() {
-        headingOffset = follower.pose().heading() - DRIVER_FORWARD_RAD;  // manual re-zero: "robot faces forward right now"
+        headingOffset = follower.pose().heading() - DRIVER_FORWARD_RAD;
     }
 
     public void useFieldHeading() {
-        headingOffset = DRIVER_FORWARD_RAD;   // trust the pose, no re-zero
+        headingOffset = DRIVER_FORWARD_RAD;
     }
 
     public double getFieldHeading() {
         return follower.pose().heading() - headingOffset;
     }
 
-    public Pose getPose() {
-        return follower.pose();
+    public Pose getPose() { return follower.pose(); }
+
+    public void driveFieldCentric(double forward, double lateral, double turn,
+                                  boolean holdOnRelease) {
+
+        if (aiming && Math.abs(turn) > TurretConfig.aimCancelInput) aiming = false; // driver override
+        if (aiming) turn = aimTurn();
+
+        DrivePowers powers = ManualDrive.fieldCentric(forward, lateral, turn, getFieldHeading());
+
+        if (holdOnRelease) ManualDrive.driveOrHold(follower, powers);
+        else follower.manual(powers);
+    }
+
+    public void resetPose(Pose pose) {
+        setAiming(false);
+        follower.setPose(pose);
+        useFieldHeading();
     }
 
     // ---------------- Aim ----------------
 
-    public void toggleFaceGoal() {
-        turret.toggleFaceGoal();
+    public void setAiming(boolean on) { aiming = on; lastAimNs = 0; }
+    public boolean isAiming() { return aiming; }
+
+    /** Radians the robot must turn (+ = CCW) so the shooter points at the goal. */
+    public double aimErrorRad() {
+        Pose p = follower.pose();
+        double[] g = TurretConfig.goal(p);
+        double err = Math.atan2(g[1] - p.y(), g[0] - p.x())
+                - p.heading() - Math.toRadians(TurretConfig.shooterOffsetDeg);
+        return Math.atan2(Math.sin(err), Math.cos(err));
     }
 
-    public boolean isFacingGoal() {
-        return turret.isFacingGoal();
+    public boolean isAimed() {
+        return Math.abs(aimErrorRad()) < Math.toRadians(TurretConfig.aimToleranceDeg);
     }
 
-    public void startFaceGoal() {
-        turret.startFaceGoal();
-    }
+    private double aimTurn() {
+        double err = aimErrorRad();
+        long now = System.nanoTime();
+        double dt = lastAimNs == 0 ? 0 : (now - lastAimNs) / 1e9;
+        double d = (dt > 0 && dt < 0.25) ? (err - lastErr) / dt : 0;
+        lastAimNs = now;
+        lastErr = err;
 
-    public void cancelFaceGoal() {
-        turret.cancelFaceGoal();
-    }
-
-    public void driveFieldCentric(
-            double forward,
-            double lateral,
-            double turn,
-            boolean holdOnRelease
-    ) {
-
-        if (trackingShot) {
-            double err = getAimError();
-            turn = Math.abs(err) < AIM_DEADBAND ? 0 : Math.max(-1, Math.min(1, AIM_KP * err));
-        } else {
-            turn = turret.faceGoalTurn(follower.pose(), turn);
-        }
-
-        DrivePowers powers = ManualDrive.fieldCentric(
-                forward,
-                lateral,
-                turn,
-                getFieldHeading()
-        );
-
-        if (holdOnRelease) {
-            ManualDrive.driveOrHold(follower, powers);
-        } else {
-            follower.manual(powers);
-        }
-    }
-    public void resetPose(Pose pose) {
-        cancelFaceGoal();
-        setTrackShot(false);
-        follower.setPose(pose);
-        useFieldHeading();
+        if (isAimed()) return 0;
+        double out = TurretConfig.aimKP * err + TurretConfig.aimKD * d
+                + Math.copySign(TurretConfig.aimMinPower, err);
+        return Math.max(-TurretConfig.aimMaxTurn, Math.min(TurretConfig.aimMaxTurn, out));
     }
 
     // ---------------- Transfer / Intake ----------------
@@ -212,59 +180,18 @@ public class Robot {
 
     // ---------------- Servos ----------------
 
-    public void toggleStopper() {
-        servos.toggleStopper();
-    }
-
-    public void toggleNectarBlocker() {
-        servos.toggleNectarBlocker();
-    }
-
-    public void toggleFlowerArm() {
-        servos.toggleFlowerArm();
-    }
-
-    public void nudgeNectarBlocker(double delta) {
-        servos.nudgeNectarBlocker(delta);
-    }
-
-    public double getNectarBlockerPos() {
-        return servos.getNectarBlockerPos();
-    }
-
-    public boolean isStopperOpen() {
-        return servos.isStopperOpen();
-    }
-
-    public boolean isNectarBlockerOpen() {
-        return servos.isNectarBlockerOpen();
-    }
-
-    public boolean isFlowerArmOpen() {
-        return servos.isFlowerArmOpen();
-    }
+    public void toggleStopper() { servos.toggleStopper(); }
+    public void toggleNectarBlocker() { servos.toggleNectarBlocker(); }
+    public void toggleFlowerArm() { servos.toggleFlowerArm(); }
+    public void nudgeNectarBlocker(double delta) { servos.nudgeNectarBlocker(delta); }
+    public double getNectarBlockerPos() { return servos.getNectarBlockerPos(); }
+    public boolean isStopperOpen() { return servos.isStopperOpen(); }
+    public boolean isNectarBlockerOpen() { return servos.isNectarBlockerOpen(); }
+    public boolean isFlowerArmOpen() { return servos.isFlowerArmOpen(); }
 
     // ---------------- Shooter ----------------
 
-    public void toggleShooter() {
-        shooterActive = !shooterActive;
-        applyShooter();
-    }
-
-    public void setShooter(boolean on) {
-        shooterActive = on;
-        applyShooter();
-    }
-
-    public boolean isShooterActive() {
-        return shooterActive;
-    }
-
-    private void applyShooter() {
-        if (shooterActive) {
-            shooter.setPower();
-        } else {
-            shooter.stop();
-        }
-    }
+    public void toggleShooter() { shooter.setEnabled(!shooter.isEnabled()); }
+    public void setShooter(boolean on) { shooter.setEnabled(on); }
+    public boolean isShooterActive() { return shooter.isEnabled(); }
 }

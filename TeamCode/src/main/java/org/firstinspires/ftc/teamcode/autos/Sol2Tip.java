@@ -37,10 +37,10 @@ public class Sol2Tip extends LinearOpMode {
     private final Pose gardenSegment1End = poseFactory.of(11, 0, 180);
     private final Pose gardenSegment2Start = poseFactory.of(11, 4, 180);
     private final Pose gardenSegment2End = poseFactory.of(11, 0, 180);
-    private final Pose shoot2 = poseFactory.of(26, 126, 131.5);
+    private final Pose shoot2 = poseFactory.of(26, 123, 131.5);
     private final Pose shoot2Control1 = poseFactory.of(41.51, 104.75, 90);
     private final Pose angleTowardFlower1 = poseFactory.of(48, 112, 93);
-    private final Pose flower1 = poseFactory.of(47, 121, 90);
+    private final Pose flower1 = poseFactory.of(47, 119, 90);
     private final Pose shoot2_2Start = poseFactory.of(46.7114, 121, 90);
     private final Pose shoot2_2 = poseFactory.of(64, 121.832, 90);
     private final Pose push = poseFactory.of(64,126,90);
@@ -66,20 +66,22 @@ public class Sol2Tip extends LinearOpMode {
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                robot.commands.intake(),
-                shootVolley(-5),
+                shootVolley(-15),
                 robot.commands.intake(),
 
                 follow(follower, garden()),
+
 //                robot.commands.stopIntake(),
 
                 // Pre-spin while driving
                 instant(() -> robot.setShooter(true)),
                 follow(follower, shoot2()),
+                robot.commands.stopIntake(),
+
                 shootVolley(10),
+                robot.commands.intake(),
 
                 follow(follower, angleTowardFlower1()),
-                robot.commands.intake(),
 
 //                robot.commands.intake(),
                 instant(() -> robot.toggleFlowerArm()),
@@ -91,9 +93,13 @@ public class Sol2Tip extends LinearOpMode {
                 instant(() -> robot.setShooter(true)),
                 follow(follower, shoot2_2()),
                 instant(() -> robot.toggleFlowerArm()),
+
                 waitMs(500),
                 follow(follower, push()),
+                robot.commands.stopIntake(),
                 shootVolley(5),
+                robot.commands.intake(),
+
 
                 follow(follower, park()),
                 robot.commands.stopIntake()

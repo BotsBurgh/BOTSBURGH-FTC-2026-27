@@ -27,7 +27,7 @@ public class Robot {
     public final intakeServos servos;
     public final Turret turret;
     public final RobotCommands commands;
-
+    private double aimErr = 0;
     public static final double DRIVER_FORWARD_RAD = Math.toRadians(0);
 
     private double headingOffset = 0;
@@ -72,6 +72,7 @@ public class Robot {
         lastLoopNs = now;
 
         follower.update();
+        if (aiming || shooter.isEnabled()) aimErr = computeAimErr();   // continuous while tracking/shooting
         turret.update();
         shooter.update();
         servos.updateLight(commands.isShooting(), shooter.isUpToSpeed());
@@ -126,16 +127,19 @@ public class Robot {
     public boolean isAiming() { return aiming; }
 
     /** Radians the robot must turn (+ = CCW) so the shooter points at the goal. */
-    public double aimErrorRad() {
+    private double computeAimErr() {
         Pose p = follower.pose();
-        double[] g = TurretConfig.goal(p);
-        double err = Math.atan2(g[1] - p.y(), g[0] - p.x())
-                - p.heading() - Math.toRadians(TurretConfig.shooterOffsetDeg);
+        double[] z = TurretConfig.zone(p);
+        double err = Math.atan2(z[1] - p.y(), z[0] - p.x())
+                - p.heading() - Math.toRadians(TurretConfig.shooterOffsetDeg + z[2]);
         return Math.atan2(Math.sin(err), Math.cos(err));
     }
 
+    /** Cached once per loop while aiming or shooting. */
+    public double aimErrorRad() { return aimErr; }
+
     public boolean isAimed() {
-        return Math.abs(aimErrorRad()) < Math.toRadians(TurretConfig.aimToleranceDeg);
+        return Math.abs(aimErr) < Math.toRadians(TurretConfig.aimToleranceDeg);
     }
 
     private double aimTurn() {

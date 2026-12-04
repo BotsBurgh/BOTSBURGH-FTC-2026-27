@@ -42,8 +42,8 @@ import org.firstinspires.ftc.teamcode.config.PoseStorage;
  */
 @TeleOp(name = "TeleMAIN", group = "Drive")
 public class TeleopMain extends OpMode {
-    public static final Pose RESET_POSE_A = new Pose(102, 6.13, Math.toRadians(90));     // e.g. corner / wall A
-    public static final Pose RESET_POSE_B = new Pose(6, 7, Math.toRadians(90)); // e.g. corner / wall B
+    public static final Pose RESET_POSE_A = new Pose(102, 6.13, Math.toRadians(0));     // e.g. corner / wall A
+    public static final Pose RESET_POSE_B = new Pose(9, 5, Math.toRadians(180)); // e.g. corner / wall B
     private static final double TRIGGER_THRESHOLD = 0.5;
     private static final double MECHANISM_TRIGGER_THRESHOLD = 0.1;
     private static final double DEADBAND = 0.05;
@@ -52,7 +52,7 @@ public class TeleopMain extends OpMode {
     private static final boolean HOLD_ON_RELEASE = false;
 
     // Used if you don't carry a pose over from auto
-    private static final Pose START_POSE = new Pose(7, 6, Math.toRadians(90));
+    private static final Pose START_POSE = new Pose(9, 5, Math.toRadians(180));
 
     private Robot robot;
     private RobotCommands commands;
@@ -64,7 +64,9 @@ public class TeleopMain extends OpMode {
     private static final double AIM_KP = 1.5;
     private boolean lastA2 = false, lastB2 = false;
     private boolean lastReady = false;
+    private long lastTelemNs = 0;
 
+    private String side = "idk diddy";
     // in loop()
 //    boolean a2 = gamepad2.a;
 //    boolean b2 = gamepad2.b;
@@ -74,11 +76,11 @@ public class TeleopMain extends OpMode {
         Pose teleopStart = PoseStorage.hasPose ? PoseStorage.pose : START_POSE;
         PoseStorage.hasPose = false;   // so a later teleop-only run doesn't reuse an old pose
         robot = new Robot(hardwareMap, teleopStart);
+//        commands = robot.commands;   // was: new RobotCommands(robot)
         commands = new RobotCommands(robot);
         telemetry.setMsTransmissionInterval(250); // sends telemetry ever 250 ms
         telemetry.addData("Status", "Initialized");
-        panels = PanelsTelemetry.INSTANCE.getTelemetry();
-        telemetry.update();
+//        panels = PanelsTelemetry.INSTANCE.getTelemetry();
     }
 
     @Override
@@ -97,7 +99,7 @@ public class TeleopMain extends OpMode {
         Scheduler.execute();
         updateTelemetry();
         boolean ready = commands.isShooting()
-                && !robot.isFacingGoal()
+                && !robot.isAiming()
                 && robot.shooter.atTargetVelocity();
 
         if (ready && !lastReady) {
@@ -171,7 +173,7 @@ public class TeleopMain extends OpMode {
 
         // Dpad down: turn the robot to face the goal, or cancel if it's already turning
         if (gamepad1.dpad_down && !lastDpadDown) {
-            schedule(robot.isFacingGoal() ? commands.cancelFaceGoal() : commands.faceGoal());
+            schedule(robot.isAiming() ? commands.cancelFaceGoal() : commands.faceGoal());
         }
 
         // Driver 2: dpad up/down moves the nectar blocker servo (hold to keep moving)
@@ -199,10 +201,10 @@ public class TeleopMain extends OpMode {
         double vel = robot.shooter.getShooterVel();
         double tgt = robot.shooter.getTargetVel();
 
-        panels.addData("Target", robot.shooter.getTargetVel());
-        panels.addData("Actual", robot.shooter.getShooterVel());
-        panels.addData("Error", robot.shooter.getTargetVel() - robot.shooter.getShooterVel());
-        panels.update();
+//        panels.addData("Target", robot.shooter.getTargetVel());
+//        panels.addData("Actual", robot.shooter.getShooterVel());
+//        panels.addData("Error", robot.shooter.getTargetVel() - robot.shooter.getShooterVel());
+//        panels.update();
         telemetry.addData("Loop Hz", "%.0f", robot.getLoopHz());
         telemetry.addLine("---- Shooter ----");
         telemetry.addData("Target (ticks/s)", "%.0f", robot.shooter.getTargetVel());
@@ -212,9 +214,15 @@ public class TeleopMain extends OpMode {
         telemetry.addData("x",p.x());
         telemetry.addData("y",p.y());
         telemetry.addData("heading (deg)", "%.1f", Math.toDegrees(p.heading()));
-        telemetry.addData("error (deg)", "%.1f", Math.toDegrees(robot.getAimError()));
+//        telemetry.addData("error (deg)", "%.1f", Math.toDegrees(robot.getAimError()));
+        telemetry.addData("side", side);
 
         telemetry.addData("savedPose", PoseStorage.pose);
+        long now = System.nanoTime();
+        if (now - lastTelemNs > 100_000_000L) {   // 10 Hz
+            lastTelemNs = now;
+            updateTelemetry();
+        }
         telemetry.update();
     }
 
@@ -227,12 +235,14 @@ public class TeleopMain extends OpMode {
         double targetX;
         double targetY;
 
-        if (p.x() > 72) {
+        if (p.y() > 72) {
             targetX = TurretConfig.target2X;
             targetY = TurretConfig.target2Y;
+            side = "far";
         } else {
             targetX = TurretConfig.targetX;
             targetY = TurretConfig.targetY;
+            side = "close";
         }
 
         return Math.hypot(targetX - p.x(), targetY - p.y());

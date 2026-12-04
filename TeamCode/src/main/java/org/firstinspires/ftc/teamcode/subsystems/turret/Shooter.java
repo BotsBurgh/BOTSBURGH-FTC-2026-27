@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.config.ShooterConfig;
+import org.firstinspires.ftc.teamcode.config.TurretConfig;
 
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
@@ -29,7 +30,10 @@ public class Shooter {
         applyPidf();
     }
 
-    public void setEnabled(boolean on) { enabled = on; }
+    public void setEnabled(boolean on) {
+        if (on && !enabled) target = 0;   // not "at speed" until update() applies the real target
+        enabled = on;
+    }
     public boolean isEnabled() { return enabled; }
 
     public void adjustTrim(double d) { trim += d; }
@@ -41,13 +45,19 @@ public class Shooter {
         applyPidf();
 
         double t;
-        if (!enabled) t = ShooterConfig.IDLE_VELOCITY;
-        else if (ShooterConfig.manualMode) t = ShooterConfig.manualVelocity + trim;
-        else t = ShooterConfig.velocityFor(ShooterConfig.distanceToGoal(pose.get())) + trim;
+        if (!enabled) {
+            t = ShooterConfig.IDLE_VELOCITY;                       // no pose lookup
+        } else if (ShooterConfig.manualMode) {
+            t = ShooterConfig.manualVelocity + trim;
+        } else {
+            Pose p = pose.get();
+            double[] z = TurretConfig.zone(p);
+            double d = Math.hypot(z[0] - p.x(), z[1] - p.y());
+            t = ShooterConfig.velocityFor(d) + z[3] + trim;
+        }
 
         t = Math.max(ShooterConfig.MIN_VELOCITY, Math.min(ShooterConfig.MAX_VELOCITY, t));
-
-        if (Math.abs(t - target) > 2) {       // small deadband, avoids spamming the motor
+        if (Math.abs(t - target) > 2) {
             target = t;
             motor.setVelocity(t);
         }

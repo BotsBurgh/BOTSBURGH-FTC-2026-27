@@ -13,18 +13,18 @@ public class ShooterConfig {
     public static double velocityTolerance = 10;
 
     public static boolean manualMode = false;
-    public static double manualVelocity = 1000;
+    public static double manualVelocity = 1100;
 
     // v = a*d^3 + b*d^2 + c*d + e
-    public static double regA = -0.000864166, regB = 0.219075, regC = -12.79361, regE = 1300.9839573;
+    public static double regA = -0.0000864003, regB = 0.0195991, regC = -1.51581, regE = 51.13532,regF = 442.42674;
 
     public static double distanceToGoal(Pose p) {
-        double[] g = TurretConfig.goal(p);
-        return Math.hypot(g[0] - p.x(), g[1] - p.y());
+        double[] z = TurretConfig.zone(p);
+        return Math.hypot(z[0] - p.x(), z[1] - p.y());
     }
 
     public static double velocityFor(double d) {
-        return regA * d * d * d + regB * d * d + regC * d + regE;
+        return regA * d * d * d *d+ regB * d  *d*d + regC * d*d + regE*d+regF;
     }
 
 }

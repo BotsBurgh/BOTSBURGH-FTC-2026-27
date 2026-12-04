@@ -14,7 +14,7 @@ public class intakeServos {
     public static double STOPPER_CLOSED = 0.0;
 
     public static double NECTAR_BLOCKER_CLOSED = 1.0;
-    public static double NECTAR_BLOCKER_OPEN = 0.4;
+    public static double NECTAR_BLOCKER_OPEN = 0.0;
 
     public static double FLOWER_ARM_OPEN = 0.53;
     public static double FLOWER_ARM_CLOSED =1.0;

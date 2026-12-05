@@ -35,13 +35,14 @@ public class RobotCommands {
     private long shootStartNs = 0;
     private long faceStartNs = 0;
     private boolean feeding = false;
+
     /** True once the shoot sequence has passed its aim/speed check and started feeding. */
     public boolean isFeeding() {
         return feeding;
     }
+
     public RobotCommands(Robot robot) {
         this.robot = robot;
-
     }
 
     /** True from the start of the shoot sequence until stopShoot() runs. */
@@ -53,10 +54,9 @@ public class RobotCommands {
 
     /**
      * Shoot sequence: open stopper+auto-aim the robot at the goal+spin up the shooter
-     * (in parallel), then wait until aligned and velocity of flywheel is within deadband and turn on transfer
+     * (in parallel), then wait until aligned and velocity of flywheel is within deadband and turn on transfer.
+     * The light is driven from Robot.update() using isShooting()/isFeeding().
      */
-
-
     public Command shoot() {
         return sequential(
                 instant(() -> {
@@ -70,7 +70,7 @@ public class RobotCommands {
                 waitUntil(() -> !shooting
                         || (robot.isAimed() && robot.shooter.atTargetVelocity())
                         || secondsSince(shootStartNs) > SHOOT_TIMEOUT_S),
-                waitMs(250),
+                waitMs(75),
                 instant(() -> { if (shooting) { feeding = true; robot.setTransfer(1); } })
         );
     }
@@ -94,7 +94,9 @@ public class RobotCommands {
         );
     }
 
+    /** Cancels any face-goal turn in progress. */
     public Command cancelFaceGoal() { return instant(() -> robot.setAiming(false)); }
+
     public Command intake() {
         return instant(() -> {
             robot.setIntake(1);
@@ -108,9 +110,6 @@ public class RobotCommands {
             robot.setTransfer0(0);
         });
     }
-
-    /** Cancels any face-goal turn in progress. */
-
 
     // ---------------- Helpers ----------------
 

@@ -14,7 +14,8 @@ public class intakeServos {
     public static double STOPPER_CLOSED = 0.0;
 
     public static double NECTAR_BLOCKER_CLOSED = 1.0;
-    public static double NECTAR_BLOCKER_OPEN = 0.0;
+    public static double NECTAR_BLOCKER_OPEN = 0.35;
+    public static double NECTAR_BLOCKER_AUTO = 0.1;
 
     public static double FLOWER_ARM_OPEN = 0.53;
     public static double FLOWER_ARM_CLOSED =1.0;
@@ -60,18 +61,24 @@ public class intakeServos {
         }
     }
     /** Purple pulse while shooting, otherwise red until up to speed, then green. */
-    public void updateLight(boolean shooting, boolean upToSpeed) {
+    /**
+     * Feeding: flash red/green. Shoot sequence (spinning up/aiming): solid red.
+     * Transfer running: solid green. Otherwise: off.
+     */
+    public void updateLight(boolean shooting, boolean feeding, boolean transferOn) {
         if (light == null) return;
 
         double pos;
-        if (shooting) {
-            boolean on = (System.currentTimeMillis() % PULSE_PERIOD_MS) < PULSE_PERIOD_MS / 2;
-            pos = on ? LIGHT_PURPLE : LIGHT_OFF;
+        if (feeding) {
+            boolean phase = (System.currentTimeMillis() / (PULSE_PERIOD_MS / 2)) % 2 == 0;
+            pos = phase ? LIGHT_RED : LIGHT_GREEN;
+        } else if (shooting) {
+            pos = LIGHT_GREEN;
         } else {
-            pos = upToSpeed ? LIGHT_GREEN : LIGHT_RED;
+            pos = LIGHT_RED;
         }
 
-        if (Math.abs(pos - lastLightPos) > 0.001) {   // only write when it changes
+        if (pos != lastLightPos) {   // only write when it changes
             light.setPosition(pos);
             lastLightPos = pos;
         }
@@ -81,6 +88,7 @@ public class intakeServos {
         setNectarBlockerOpen(!nectarBlockerOpen);
     }
 
+
     public void setNectarBlockerOpen(boolean open) {
         nectarBlockerOpen = open;
         nectarPos = nectarBlockerOpen ? NECTAR_BLOCKER_OPEN : NECTAR_BLOCKER_CLOSED;
@@ -88,13 +96,22 @@ public class intakeServos {
             nectarBlocker.setPosition(nectarPos);
         }
     }
+    public void setNectarBlockerPos(double pos) {
+        nectarPos = Math.max(0.0, Math.min(1.0, pos));
+        if (nectarBlocker != null) nectarBlocker.setPosition(nectarPos);
+        nectarBlockerOpen = Math.abs(nectarPos - NECTAR_BLOCKER_OPEN)
+                < Math.abs(nectarPos - NECTAR_BLOCKER_CLOSED);
+    }
 
+    public void setNectarBlockerAuto() {
+        setNectarBlockerPos(NECTAR_BLOCKER_AUTO);
+    }
     /**
      * Move the nectar blocker by delta (position units), clamped between its closed and open
      * limits. Used for fine adjustment from driver 2.
      */
     public void nudgeNectarBlocker(double delta) {
-        double lo = Math.min(NECTAR_BLOCKER_OPEN, NECTAR_BLOCKER_CLOSED);
+        double lo = Math.min(NECTAR_BLOCKER_AUTO, Math.min(NECTAR_BLOCKER_OPEN, NECTAR_BLOCKER_CLOSED));
         double hi = Math.max(NECTAR_BLOCKER_OPEN, NECTAR_BLOCKER_CLOSED);
         nectarPos = Math.max(lo, Math.min(hi, nectarPos + delta));
 

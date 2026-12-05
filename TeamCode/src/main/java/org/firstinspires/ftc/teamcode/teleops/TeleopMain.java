@@ -9,9 +9,12 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.commands.RobotCommands;
+import org.firstinspires.ftc.teamcode.config.ShooterConfig;
 import org.firstinspires.ftc.teamcode.config.TeleopConfig;
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
+import org.firstinspires.ftc.teamcode.subsystems.intake.intakeServos;
+
 
 import org.firstinspires.ftc.teamcode.config.PoseStorage;
 /**
@@ -42,7 +45,7 @@ import org.firstinspires.ftc.teamcode.config.PoseStorage;
  */
 @TeleOp(name = "TeleMAIN", group = "Drive")
 public class TeleopMain extends OpMode {
-    public static final Pose RESET_POSE_A = new Pose(102, 6.13, Math.toRadians(0));     // e.g. corner / wall A
+    public static final Pose RESET_POSE_A = new Pose(12, 130, Math.toRadians(0));     // e.g. corner / wall A
     public static final Pose RESET_POSE_B = new Pose(9, 5, Math.toRadians(180)); // e.g. corner / wall B
     private static final double TRIGGER_THRESHOLD = 0.5;
     private static final double MECHANISM_TRIGGER_THRESHOLD = 0.1;
@@ -56,6 +59,7 @@ public class TeleopMain extends OpMode {
 
     private Robot robot;
     private RobotCommands commands;
+    private intakeServos intakeServos;
 
     private boolean lastA, lastB, lastX, lastY, lastOptions, lastCreate;
     private boolean lastR3, lastDpadDown;
@@ -67,6 +71,7 @@ public class TeleopMain extends OpMode {
     private long lastTelemNs = 0;
 
     private String side = "idk diddy";
+    private String otherside = "idk aswell diddy";
     // in loop()
 //    boolean a2 = gamepad2.a;
 //    boolean b2 = gamepad2.b;
@@ -74,12 +79,14 @@ public class TeleopMain extends OpMode {
     public void init() {
         Scheduler.reset(); //justclearing
         Pose teleopStart = PoseStorage.hasPose ? PoseStorage.pose : START_POSE;
-        PoseStorage.hasPose = false;   // so a later teleop-only run doesn't reuse an old pose
+           // so a later teleop-only run doesn't reuse an old pose
         robot = new Robot(hardwareMap, teleopStart);
+        intakeServos = new intakeServos(hardwareMap);
 //        commands = robot.commands;   // was: new RobotCommands(robot)
         commands = new RobotCommands(robot);
         telemetry.setMsTransmissionInterval(250); // sends telemetry ever 250 ms
         telemetry.addData("Status", "Initialized");
+
 //        panels = PanelsTelemetry.INSTANCE.getTelemetry();
     }
 
@@ -112,6 +119,7 @@ public class TeleopMain extends OpMode {
     @Override
     public void stop() {
         Scheduler.reset();
+        PoseStorage.hasPose = false;
         robot.stop();
     }
 
@@ -162,7 +170,7 @@ public class TeleopMain extends OpMode {
     private void handleToggles() {
         if (gamepad1.a && !lastA) robot.toggleStopper();
         if (gamepad1.b && !lastB) robot.toggleNectarBlocker();
-        if (gamepad1.x && !lastX) robot.toggleFlowerArm();
+        if (gamepad1.x && !lastX){ robot.toggleFlowerArm();intakeServos.setNectarBlockerAuto();};
         if (gamepad1.y && !lastY) robot.toggleShooter();
         if (gamepad1.share && !lastCreate) robot.resetPose(RESET_POSE_A);
         if (gamepad1.options &&!lastOptions) robot.resetPose(RESET_POSE_B);
@@ -216,6 +224,7 @@ public class TeleopMain extends OpMode {
         telemetry.addData("heading (deg)", "%.1f", Math.toDegrees(p.heading()));
 //        telemetry.addData("error (deg)", "%.1f", Math.toDegrees(robot.getAimError()));
         telemetry.addData("side", side);
+        telemetry.addData("nectar with no dih",robot.servos.getNectarBlockerPos());
 
         telemetry.addData("savedPose", PoseStorage.pose);
         long now = System.nanoTime();
@@ -238,12 +247,19 @@ public class TeleopMain extends OpMode {
         if (p.y() > 72) {
             targetX = TurretConfig.target2X;
             targetY = TurretConfig.target2Y;
-            side = "far";
+            side = "bottomLeft";
+            if (p.x()>72){
+                side = "topLeft";
+            }
         } else {
             targetX = TurretConfig.targetX;
             targetY = TurretConfig.targetY;
-            side = "close";
+            side = "bottomRight";
+            if (p.x()>72){
+                side = "topRight";
+            }
         }
+
 
         return Math.hypot(targetX - p.x(), targetY - p.y());
     }

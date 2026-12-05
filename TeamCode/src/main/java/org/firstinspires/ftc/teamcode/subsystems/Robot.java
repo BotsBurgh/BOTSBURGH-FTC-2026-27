@@ -26,6 +26,7 @@ public class Robot {
     public final Shooter shooter;
     public final intakeServos servos;
     public final Turret turret;
+    private boolean transferOn = false;
     public final RobotCommands commands;
     private double aimErr = 0;
     public static final double DRIVER_FORWARD_RAD = Math.toRadians(0);
@@ -75,8 +76,7 @@ public class Robot {
         if (aiming || shooter.isEnabled()) aimErr = computeAimErr();   // continuous while tracking/shooting
         turret.update();
         shooter.update();
-        servos.updateLight(commands.isShooting(), shooter.isUpToSpeed());
-    }
+        servos.updateLight(commands.isShooting(), commands.isFeeding(), transferOn);    }
 
     public double getLoopHz() { return loopHz; }
 
@@ -85,6 +85,7 @@ public class Robot {
         shooter.setEnabled(false);
         intake.stop();
         transfer.stop();
+        servos.updateLight(commands.isShooting(), commands.isFeeding(), transferOn);
     }
 
     // ---------------- Drive ----------------
@@ -159,6 +160,7 @@ public class Robot {
     // ---------------- Transfer / Intake ----------------
 
     public void setTransfer(int dir) {
+        transferOn = dir != 0;
         if (dir > 0) transfer.forward();
         else if (dir < 0) transfer.reverse();
         else transfer.stop();
@@ -171,17 +173,18 @@ public class Robot {
     }
 
     public void setTransfer0(int dir) {
+        transferOn = dir != 0;
         if (dir > 0) transfer.transfer0forward();
         else if (dir < 0) transfer.transfer0reverse();
         else transfer.stop();
     }
 
     public void setTransfer1(int dir) {
+        transferOn = dir != 0;
         if (dir > 0) transfer.transfer1forward();
         else if (dir < 0) transfer.transfer1reverse();
         else transfer.stop();
     }
-
     // ---------------- Servos ----------------
 
     public void toggleStopper() { servos.toggleStopper(); }

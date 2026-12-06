@@ -4,161 +4,113 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import org.firstinspires.ftc.teamcode.subsystems.turret.ShotSolver;
+import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.config.ShooterConfig;
+import org.firstinspires.ftc.teamcode.config.TurretConfig;
 
-/**
- * Subsystem representing the Turret and Counter-Roller Mechanism.
- * Uses hardware write caching and bulk-cached velocity estimation for high-frequency loop performance.
- */
+import java.util.function.Supplier;
+
 public class Shooter {
+    private final DcMotorEx motor;
+    private final Supplier<Pose> pose;
 
-    // Hardware Motors
-    private final DcMotorEx turret;
-    private final DcMotorEx counterRoller;
+    private boolean enabled = false;
+    private double trim = 0;
+    private final ShotSolver solver;
 
-    // Hardware State Cache (Prevents redundant USB writes)
-    private double cachedP = Double.NaN;
-    private double cachedI = Double.NaN;
-    private double cachedD = Double.NaN;
-    private double cachedF = Double.NaN;
+    private double target = 0;
+    private double appliedP = Double.NaN, appliedI, appliedD, appliedF;
 
-    private double cachedTurretTargetVel = Double.NaN;
-    private double cachedRollerTargetVel = Double.NaN;
-    private boolean isShooterActive = false;
+    private long inBandSinceNs = 0;   // when the flywheel entered the tolerance band
 
-    // Zero-Latency Velocity Estimator (Uses Lynx Bulk Data Cache)
-    private int lastTurretTicks = 0;
-    private int lastRollerTicks = 0;
-    private int currentTurretTicks = 0;
-    private long lastVelUpdateNano = 0;
-
-    private double turretVelocity = 0.0;
-    private double counterRollerVelocity = 0.0;
-
-    public Shooter(HardwareMap hardwareMap) {
-        turret = hardwareMap.get(DcMotorEx.class, "turret");
-        counterRoller = hardwareMap.get(DcMotorEx.class, "counterRoller");
-
-        turret.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        counterRoller.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+    public Shooter(HardwareMap hw, Supplier<Pose> pose, ShotSolver solver) {
+        motor = hw.get(DcMotorEx.class, "shooter");
+        this.pose = pose;
+        this.solver = solver;
+        motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        applyPidf();
     }
 
-    /**
-     * Main update loop for the shooter subsystem. Should be called once per OpMode loop cycle.
-     */
-    public void runTurret() {
-        updateVelocityEstimates();
-        syncPIDFCoefficients();
-        updateMotorOutputs();
+    public void setEnabled(boolean on) {
+        if (on && !enabled) {
+            target = 0;          // not "at speed" until update() applies the real target
+            inBandSinceNs = 0;
+        }
+        enabled = on;
     }
+    public boolean isEnabled() { return enabled; }
 
-    /**
-     * Calculates velocity from bulk-cached encoder ticks in 0 microseconds (no USB commands).
-     */
-    private void updateVelocityEstimates() {
-        long now = System.nanoTime();
-        currentTurretTicks = turret.getCurrentPosition();
-        int currentRollerTicks = counterRoller.getCurrentPosition();
+    public void adjustTrim(double d) { trim += d; }
+    public void setTrim(double t) { trim = t; }
+    public void resetTrim() { trim = 0; }
+    public double getTrim() { return trim; }
 
-        if (lastVelUpdateNano != 0) {
-            double dt = (now - lastVelUpdateNano) / 1e9;
-            if (dt > 0.0001) {
-                double rawTurretVel = (currentTurretTicks - lastTurretTicks) / dt;
-                double rawRollerVel = (currentRollerTicks - lastRollerTicks) / dt;
+    public void update() {
+        applyPidf();
 
-                // Smooth raw velocity readings using a low-pass filter
-                turretVelocity = (turretVelocity * 0.75) + (rawTurretVel * 0.25);
-                counterRollerVelocity = (counterRollerVelocity * 0.75) + (rawRollerVel * 0.25);
-
-                lastTurretTicks = currentTurretTicks;
-                lastRollerTicks = currentRollerTicks;
-                lastVelUpdateNano = now;
-            }
+        double t;
+        if (!enabled) {
+            t = ShooterConfig.IDLE_VELOCITY;
+        } else if (ShooterConfig.manualMode) {
+            t = ShooterConfig.manualVelocity + trim;
+        } else if (ShotSolver.enabled && solver.isValid()) {
+            t = solver.getFlywheel() + trim;
         } else {
-            lastTurretTicks = currentTurretTicks;
-            lastRollerTicks = currentRollerTicks;
-            lastVelUpdateNano = now;
+            Pose p = pose.get();
+            double[] z = TurretConfig.zone(p);
+            double d = Math.hypot(z[0] - p.x(), z[1] - p.y());
+            t = ShooterConfig.velocityFor(d) + z[3] + trim;
         }
-    }
 
-    /**
-     * Updates PIDF coefficients on hardware only if they changed in configuration.
-     */
-    private void syncPIDFCoefficients() {
-        if (ShooterConfig.TURRET_P != cachedP ||
-                ShooterConfig.TURRET_I != cachedI ||
-                ShooterConfig.TURRET_D != cachedD ||
-                ShooterConfig.TURRET_F != cachedF) {
-
-            cachedP = ShooterConfig.TURRET_P;
-            cachedI = ShooterConfig.TURRET_I;
-            cachedD = ShooterConfig.TURRET_D;
-            cachedF = ShooterConfig.TURRET_F;
-
-            turret.setPIDFCoefficients(
-                    DcMotor.RunMode.RUN_USING_ENCODER,
-                    new PIDFCoefficients(cachedP, cachedI, cachedD, cachedF)
-            );
+        t = Math.max(ShooterConfig.MIN_VELOCITY, Math.min(ShooterConfig.MAX_VELOCITY, t));
+        if (Math.abs(t - target) > 2) {
+            target = t;
+            motor.setVelocity(t);
         }
-    }
 
-    /**
-     * Updates motor velocity targets or powers only when targets or enabled states change.
-     */
-    private void updateMotorOutputs() {
-        if (ShooterConfig.ENABLED) {
-            double targetVelocity = ShooterConfig.TARGET_VELOCITY;
-            double rollerTargetVelocity = targetVelocity * ShooterConfig.ROLLER_TURRET_RATIO;
-
-            if (!isShooterActive || cachedTurretTargetVel != targetVelocity) {
-                turret.setVelocity(targetVelocity);
-                cachedTurretTargetVel = targetVelocity;
-            }
-
-            if (!isShooterActive || cachedRollerTargetVel != rollerTargetVelocity) {
-                counterRoller.setVelocity(rollerTargetVelocity);
-                cachedRollerTargetVel = rollerTargetVelocity;
-            }
-
-            isShooterActive = true;
+        // Track how long the flywheel has stayed inside the tolerance band
+        boolean inBand = enabled && target > 0
+                && Math.abs(target - motor.getVelocity()) <= ShooterConfig.velocityTolerance;
+        if (inBand) {
+            if (inBandSinceNs == 0) inBandSinceNs = System.nanoTime();
         } else {
-            if (isShooterActive) {
-                turret.setPower(0);
-                counterRoller.setPower(0);
-                cachedTurretTargetVel = Double.NaN;
-                cachedRollerTargetVel = Double.NaN;
-                isShooterActive = false;
-            }
+            inBandSinceNs = 0;
         }
     }
 
-    // --- Getters ---
-
-    public double getTurretTargetVelocity() {
-        return ShooterConfig.ENABLED ? ShooterConfig.TARGET_VELOCITY : 0.0;
+    private void applyPidf() {
+        if (ShooterConfig.kP != appliedP || ShooterConfig.kI != appliedI
+                || ShooterConfig.kD != appliedD || ShooterConfig.kF != appliedF) {
+            appliedP = ShooterConfig.kP; appliedI = ShooterConfig.kI;
+            appliedD = ShooterConfig.kD; appliedF = ShooterConfig.kF;
+            motor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
+                    new PIDFCoefficients(appliedP, appliedI, appliedD, appliedF));
+        }
     }
 
-    public double getTurretVelocity() {
-        return turretVelocity;
+    public double getShooterVel() { return motor.getVelocity(); }
+    public double getTargetVel() { return target; }
+
+    /** Spinning and near its target right now (used by the light). */
+    public boolean isUpToSpeed() {
+        return target > 0 && Math.abs(target - getShooterVel()) <= ShooterConfig.velocityTolerance;
     }
 
-    public double getCounterRollerVelocity() {
-        return counterRollerVelocity;
+    /** In the band continuously for at least ms milliseconds. */
+    public boolean isStable(double ms) {
+        return inBandSinceNs != 0 && (System.nanoTime() - inBandSinceNs) > ms * 1e6;
+    }
+    public void halt() {
+        enabled = false;
+        target = 0;
+        inBandSinceNs = 0;
+        motor.setVelocity(0);
+        motor.setPower(0);
     }
 
-    public int getTurretTicks() {
-        return currentTurretTicks;
-    }
-
-    /**
-     * Stops all motors and resets motor state cache.
-     */
-    public void stop() {
-        turret.setPower(0);
-        counterRoller.setPower(0);
-        isShooterActive = false;
-        cachedTurretTargetVel = Double.NaN;
-        cachedRollerTargetVel = Double.NaN;
-    }
+    /** Enabled and stable at target (used by the shoot sequence). */
+    public boolean atTargetVelocity() { return isStable(ShooterConfig.stableMs); }
 }

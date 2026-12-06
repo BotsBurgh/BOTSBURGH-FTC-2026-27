@@ -1,146 +1,86 @@
 package org.firstinspires.ftc.teamcode.autos;
 
+import static com.pedropathing.api.Paths.*;
 import com.pedropathing.api.Paths;
+
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
-
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.Scheduler;
+import static com.pedropathing.ivy.Scheduler.schedule;
+import static com.pedropathing.ivy.commands.Commands.*;
+import static com.pedropathing.ivy.groups.Groups.sequential;
+import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 @Autonomous(name = "AutoPath", group = "Autonomous")
-public class AutoPath extends OpMode {
-
-    private enum PathState {
-        PATH1,
-        PATH2,
-        FINISHED
-    }
+public class AutoPath extends LinearOpMode {
 
     private Follower follower;
-    private PathState pathState;
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start =
-            poseFactory.of(47.1667, 12.5202, 180);
+    private final Pose start = poseFactory.of(8.287, 8.1821, 90);
+    private final Pose path1 = poseFactory.of(126.4768, 31.2651, 180);
+    private final Pose point2 = poseFactory.of(118.8272, 114.3655, 95.2594);
+    private final Pose point3 = poseFactory.of(22.1264, 113.6371, -179.5684);
+    private final Pose point4 = poseFactory.of(15.5705, 114.1834, 175.2364);
 
-    private final Pose path1End =
-            poseFactory.of(15.7457, 14.8563, 180);
-
-    private final Pose point2Start =
-            poseFactory.of(15.7457, 14.8563, 180);
-
-    private final Pose point2 =
-            poseFactory.of(16.671, 109.2932, 180);
-
-    private final Pose point2Control1 =
-            poseFactory.of(45.7126, 50.1853, 180);
-
-    private Path path1;
-    private Path path2;
-
-    @Override
-    public void init() {
-
-        follower = Constants.create(hardwareMap);
-
-        follower.setPose(start);
-
-        path1 = Paths.line(start, path1End)
-                .linear(start, path1End);
-
-        path2 = Paths.curve(
-                point2Start,
-                point2Control1,
-                point2
-        ).linear(
-                point2Start,
-                point2
+    // Autonomous routine
+    public Command autoRoutine() {
+        return sequential(
+                follow(follower, path1()),
+                follow(follower, path2()),
+                follow(follower, path3()),
+                follow(follower, path4())
         );
-
-        pathState = PathState.PATH1;
-
-        telemetry.addLine("Auto Ready");
-        telemetry.update();
     }
 
     @Override
-    public void start() {
-
-        follower.follow(path1);
-    }
-
-    @Override
-    public void loop() {
-
+    public void runOpMode() {
+        Scheduler.reset();
+        follower = Constants.create(hardwareMap);
+        follower.setPose(start);
         follower.update();
 
-        switch (pathState) {
+        waitForStart();
+        schedule(autoRoutine());
 
-            case PATH1:
+        while (opModeIsActive()) {
+            follower.update();
+            Scheduler.execute();
 
-                if (!follower.isBusy()) {
-                    pathState = PathState.PATH2;
-                    follower.follow(path2);
-                }
+            telemetry.addData("x", follower.pose().x());
+            telemetry.addData("y", follower.pose().y());
+            telemetry.addData("heading", follower.pose().heading());
 
-                break;
+            if (follower.currentPath() != null) {
+                telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
+                telemetry.addData("Path number", follower.pathIndex());
+            }
 
-            case PATH2:
-
-                if (!follower.isBusy()) {
-                    pathState = PathState.FINISHED;
-                }
-
-                break;
-
-            case FINISHED:
-
-                break;
+            telemetry.update();
         }
-
-        telemetry.addData("State", pathState);
-        telemetry.addData(
-                "X",
-                "%.2f",
-                follower.pose().x()
-        );
-        telemetry.addData(
-                "Y",
-                "%.2f",
-                follower.pose().y()
-        );
-        telemetry.addData(
-                "Heading",
-                "%.2f",
-                Math.toDegrees(follower.pose().heading())
-        );
-
-        if (follower.currentPath() != null) {
-            telemetry.addData(
-                    "Distance Remaining",
-                    "%.2f",
-                    follower.distanceToEndpoint()
-            );
-
-            telemetry.addData(
-                    "Path Number",
-                    follower.pathIndex()
-            );
-        }
-
-        telemetry.update();
     }
 
-    @Override
-    public void stop() {
+    public Path path1() {
+        return Paths.line(start, path1).linear(start, path1);
+    }
 
-        if (follower != null) {
-            follower.stop();
-        }
+    public Path path2() {
+        return Paths.line(path1, point2).tangent();
+    }
+
+    public Path path3() {
+        return Paths.line(point2, point3).tangent();
+    }
+
+    public Path path4() {
+        return Paths.line(point3, point4).tangent();
     }
 }

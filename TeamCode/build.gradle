@@ -1,4 +1,16 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url "https://repo.dairy.foundation/releases" }
+    }
+    dependencies {
+        classpath "dev.frozenmilk:Load:0.3.2"
+    }
+}
+
 apply plugin: 'com.android.application'
+apply plugin: 'dev.frozenmilk.sinister.sloth.load'
 
 // Include common definitions from the FTC SDK root
 apply from: '../build.common.gradle'
@@ -18,10 +30,11 @@ android {
     }
 }
 
+repositories {
+    maven { url = "https://repo.dairy.foundation/releases" }
+}
+
 dependencies {
     implementation project(':FtcRobotController')
-
-    implementation 'com.bylazar:fullpanels:1.0.12'
-    implementation 'com.pedropathing:revhub:3.0.1'
-    implementation 'com.pedropathing:tuning:1.0.1'
+    implementation("dev.frozenmilk.sinister:Sloth:0.3.2")
 }

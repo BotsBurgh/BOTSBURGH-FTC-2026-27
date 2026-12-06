@@ -2,17 +2,30 @@
 package org.firstinspires.ftc.teamcode.config;
 
 import com.bylazar.configurables.annotations.Configurable;
+import com.pedropathing.math.Pose;
 
 @Configurable
 public class ShooterConfig {
-    public static boolean ENABLED = false;
+    public static double IDLE_VELOCITY = 1100;
+    public static double MIN_VELOCITY = 0;
+    public static double MAX_VELOCITY = 1300;
+    public static double kP = 385, kI = 0.0, kD = 0.0001, kF = 13.4;
+    public static double velocityTolerance = 10;
+    public static double stableMs = 100;
 
-    public static double TARGET_VELOCITY = 200.0;
+    public static boolean manualMode = false;
+    public static double manualVelocity = 1100;
 
-    public static double TURRET_P = 100.0;
-    public static double TURRET_I = 0.0;
-    public static double TURRET_D = 0.0;
-    public static double TURRET_F = 15.3;
+    // v = a*d^3 + b*d^2 + c*d + e
+    public static double regA = -0.0000864003, regB = 0.0195991, regC = -1.51581, regE = 51.13532,regF = 442.42674;
 
-    public static double ROLLER_TURRET_RATIO = 1.5;
+    public static double distanceToGoal(Pose p) {
+        double[] z = TurretConfig.zone(p);
+        return Math.hypot(z[0] - p.x(), z[1] - p.y());
+    }
+
+    public static double velocityFor(double d) {
+        return regA * d * d * d *d+ regB * d  *d*d + regC * d*d + regE*d+regF;
+    }
+
 }

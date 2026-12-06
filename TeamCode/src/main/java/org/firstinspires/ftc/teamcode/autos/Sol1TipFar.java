@@ -41,7 +41,7 @@ public class Sol1TipFar extends LinearOpMode {
     private final Pose slideStart = poseFactory.of(46.8935, 124.7458, 90);
     private final Pose slide = poseFactory.of(58.7307, 124.3816, 90);
     private final Pose parkStart = poseFactory.of(58.7307, 124.3816, 90);
-    private final Pose park = poseFactory.of(9.0145, 118.9183, 90);
+    private final Pose park = poseFactory.of(14, 118.9183, 90);
     private final Pose parkControl1 = poseFactory.of(2.3574, 137.4262, 0);
 
     private Command shootVolley(double trim) {
@@ -83,7 +83,9 @@ public class Sol1TipFar extends LinearOpMode {
                 robot.commands.stopIntake(),
                 instant(() -> robot.toggleFlowerArm()),
                 shootVolley(-6.0),
-                follow(follower, park())
+                follow(follower, park()),
+                instant(() ->  PoseStorage.pose = robot.getPose()),
+                instant(() ->PoseStorage.hasPose = true)
         );
     }
 

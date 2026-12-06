@@ -4,13 +4,12 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
-
+import org.firstinspires.ftc.teamcode.subsystems.turret.ShotSolver;
 import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.config.ShooterConfig;
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
 
-import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 
 public class Shooter {
@@ -19,19 +18,27 @@ public class Shooter {
 
     private boolean enabled = false;
     private double trim = 0;
+    private final ShotSolver solver;
+
     private double target = 0;
     private double appliedP = Double.NaN, appliedI, appliedD, appliedF;
 
-    public Shooter(HardwareMap hw, Supplier<Pose> pose) {
+    private long inBandSinceNs = 0;   // when the flywheel entered the tolerance band
+
+    public Shooter(HardwareMap hw, Supplier<Pose> pose, ShotSolver solver) {
         motor = hw.get(DcMotorEx.class, "shooter");
         this.pose = pose;
+        this.solver = solver;
         motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         applyPidf();
     }
 
     public void setEnabled(boolean on) {
-        if (on && !enabled) target = 0;   // not "at speed" until update() applies the real target
+        if (on && !enabled) {
+            target = 0;          // not "at speed" until update() applies the real target
+            inBandSinceNs = 0;
+        }
         enabled = on;
     }
     public boolean isEnabled() { return enabled; }
@@ -46,9 +53,11 @@ public class Shooter {
 
         double t;
         if (!enabled) {
-            t = ShooterConfig.IDLE_VELOCITY;                       // no pose lookup
+            t = ShooterConfig.IDLE_VELOCITY;
         } else if (ShooterConfig.manualMode) {
             t = ShooterConfig.manualVelocity + trim;
+        } else if (ShotSolver.enabled && solver.isValid()) {
+            t = solver.getFlywheel() + trim;
         } else {
             Pose p = pose.get();
             double[] z = TurretConfig.zone(p);
@@ -60,6 +69,15 @@ public class Shooter {
         if (Math.abs(t - target) > 2) {
             target = t;
             motor.setVelocity(t);
+        }
+
+        // Track how long the flywheel has stayed inside the tolerance band
+        boolean inBand = enabled && target > 0
+                && Math.abs(target - motor.getVelocity()) <= ShooterConfig.velocityTolerance;
+        if (inBand) {
+            if (inBandSinceNs == 0) inBandSinceNs = System.nanoTime();
+        } else {
+            inBandSinceNs = 0;
         }
     }
 
@@ -76,11 +94,23 @@ public class Shooter {
     public double getShooterVel() { return motor.getVelocity(); }
     public double getTargetVel() { return target; }
 
-    /** Spinning and near its target (used by the light). */
+    /** Spinning and near its target right now (used by the light). */
     public boolean isUpToSpeed() {
         return target > 0 && Math.abs(target - getShooterVel()) <= ShooterConfig.velocityTolerance;
     }
 
-    /** Same, but only counts when the shooter is switched on (used by the shoot sequence). */
-    public boolean atTargetVelocity() { return enabled && isUpToSpeed(); }
+    /** In the band continuously for at least ms milliseconds. */
+    public boolean isStable(double ms) {
+        return inBandSinceNs != 0 && (System.nanoTime() - inBandSinceNs) > ms * 1e6;
+    }
+    public void halt() {
+        enabled = false;
+        target = 0;
+        inBandSinceNs = 0;
+        motor.setVelocity(0);
+        motor.setPower(0);
+    }
+
+    /** Enabled and stable at target (used by the shoot sequence). */
+    public boolean atTargetVelocity() { return isStable(ShooterConfig.stableMs); }
 }

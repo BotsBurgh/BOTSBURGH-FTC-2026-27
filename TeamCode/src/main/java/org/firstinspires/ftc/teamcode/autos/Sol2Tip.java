@@ -35,7 +35,7 @@ public class Sol2Tip extends LinearOpMode {
 
     private final Pose start = poseFactory.of(58.0032, 8.7284, 270);
     private final Pose shoot1 = poseFactory.of(58.1853, 9.2297, 90);
-    private final Pose garden = poseFactory.of(13, 4.5, 180);
+    private final Pose garden = poseFactory.of(12.5, 4.5, 180);
     private final Pose gardenSegment1Start = poseFactory.of(7.1934, 8.3771, 180);
     private final Pose gardenSegment1End = poseFactory.of(7.1934, 8.3771, 180);
     private final Pose gardenSegment2Start = poseFactory.of(7.1934, 8.3771, 180);
@@ -48,7 +48,7 @@ public class Sol2Tip extends LinearOpMode {
     private final Pose shoot2Segment2End = poseFactory.of(57.2738, 124.9279, 90);
     private final Pose anglePart1Start = poseFactory.of(57.2738, 124.9279, 90);
     private final Pose anglePart1 = poseFactory.of(47.9862, 112.1802, 90);
-    private final Pose flower = poseFactory.of(48.3504, 123.75, 90);
+    private final Pose flower = poseFactory.of(48.3504, 125, 90);
     private final Pose slideStart = poseFactory.of(48.3504, 123.5, 90);
     private final Pose slide = poseFactory.of(59.6412, 123.5, 90);
 
@@ -75,7 +75,7 @@ public class Sol2Tip extends LinearOpMode {
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                shootVolley(6.7),
+                shootVolley(-4),
                 robot.commands.intake(),
                 instant(()-> intakeServos.setNectarBlockerAuto()),
                 follow(follower, garden()),
@@ -91,11 +91,13 @@ public class Sol2Tip extends LinearOpMode {
                 waitMs(2500),
                 follow(follower, slide()),
 
-                shootVolley(5),
+                shootVolley(2),
                 robot.commands.stopIntake(),
                 instant(() -> robot.toggleFlowerArm()),
 
-                follow(follower, park())
+                follow(follower, park()),
+                instant(() ->  PoseStorage.pose = robot.getPose()),
+                instant(() ->PoseStorage.hasPose = true)
         );
     }
 
@@ -116,6 +118,7 @@ public class Sol2Tip extends LinearOpMode {
             telemetry.addData("x", follower.pose().x());
             telemetry.addData("y", follower.pose().y());
             telemetry.addData("heading", follower.pose().heading());
+            telemetry.addData("pose", PoseStorage.pose);
 
             if (follower.currentPath() != null) {
                 telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
@@ -125,10 +128,10 @@ public class Sol2Tip extends LinearOpMode {
             PoseStorage.hasPose = true;
             telemetry.update();
         }
-
-        robot.stop();
         PoseStorage.pose = robot.getPose();
         PoseStorage.hasPose = true;
+        robot.stop();
+
 
     }
 

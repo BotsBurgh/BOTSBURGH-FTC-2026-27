@@ -26,7 +26,7 @@ public class intakeServos {
     private final Servo light;
 
     // Light positions (goBILDA RGB indicator). Verify on your hardware.
-    public static double LIGHT_RED = 0.277;
+    public static double LIGHT_RED = .3;
     public static double LIGHT_GREEN = 0.5;
     public static double LIGHT_PURPLE = 0.722;
     public static double LIGHT_OFF = 0.0;
@@ -69,9 +69,9 @@ public class intakeServos {
         if (light == null) return;
 
         double pos;
-        if (feeding) {
+        if (feeding&&shooting) {
             boolean phase = (System.currentTimeMillis() / (PULSE_PERIOD_MS / 2)) % 2 == 0;
-            pos = phase ? LIGHT_RED : LIGHT_GREEN;
+            pos = phase ? LIGHT_PURPLE : LIGHT_GREEN;
         } else if (shooting) {
             pos = LIGHT_GREEN;
         } else {

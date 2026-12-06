@@ -16,6 +16,8 @@ public class TurretConfig {
     public static double aimCancelInput = 0.25;    // stick input that cancels aim
 
     public static double splitX = 72;      // left/right divider
+    public static double aimMaxOmegaDeg = 10;   // must be rotating slower than this (deg/s)
+    public static double aimSettleMs = 80;      // must stay in tolerance this long
 // splitY (67.67) already exists: below/above divider
 
     // Quadrant 0 = low-y, low-x | 1 = low-y, high-x | 2 = high-y, low-x | 3 = high-y, high-x

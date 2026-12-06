@@ -1,6 +1,5 @@
-package org.firstinspires.ftc.teamcode.config;
+package org.firstinspires.ftc.teamcode.autos;
 
-import static com.pedropathing.api.Paths.*;
 import com.pedropathing.api.Paths;
 import org.firstinspires.ftc.teamcode.config.PoseStorage;
 
@@ -17,13 +16,11 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.pedropathing.paths.interpolator.Interpolator;
 
-import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
 
 @Autonomous(name = "OTHERWORLDRECORDSOLOSLIDE", group = "Autonomous")
-public class sle extends LinearOpMode {
+public class OtherSlide extends LinearOpMode {
 
     private Follower follower;
     private  Robot robot;
@@ -34,7 +31,7 @@ public class sle extends LinearOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(10.5, 129, 90);
-    private final Pose park = poseFactory.of(13.5, 90, 90);
+    private final Pose park = poseFactory.of(13.5, 121, 90);
 
 
     private Command shootVolley(double trim) {
@@ -65,9 +62,11 @@ public class sle extends LinearOpMode {
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
+                waitMs(25000),
                 follow(follower, park())
-//                instant(()-> PoseStorage.pose = robot.getPose()),
-//                instant(()PoseStorage.hasPose = true)
+                ,
+                instant(() ->  PoseStorage.pose = robot.getPose()),
+                instant(() ->PoseStorage.hasPose = true)
         );
     }
 

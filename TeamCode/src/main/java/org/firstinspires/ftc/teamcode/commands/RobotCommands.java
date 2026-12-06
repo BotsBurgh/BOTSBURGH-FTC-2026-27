@@ -5,6 +5,8 @@ import static com.pedropathing.ivy.commands.Commands.waitUntil;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
 
+//import com.qualcomm.robotcore.hardware.Gamepad;
+
 import com.pedropathing.ivy.Command;
 
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
@@ -27,6 +29,7 @@ public class RobotCommands {
     private static final double AIM_OFFSET = Math.PI;   // Math.PI if the shooter faces the robot's back
 
     private final Robot robot;
+//    private final Gamepad gamepad;
     public double aimError() { return robot.aimErrorRad(); }
 
 
@@ -66,6 +69,7 @@ public class RobotCommands {
                     if (!robot.isStopperOpen()) robot.toggleStopper();
                     robot.setAiming(true);
                     robot.setShooter(true);
+
                 }),
                 waitUntil(() -> !shooting
                         || (robot.isAimed() && robot.shooter.atTargetVelocity())
@@ -82,6 +86,7 @@ public class RobotCommands {
             robot.setAiming(false);
             robot.setTransfer(0);
             robot.setShooter(false);
+//            gamepad1.rumble(0);
             if (robot.isStopperOpen()) robot.toggleStopper();
         });
     }

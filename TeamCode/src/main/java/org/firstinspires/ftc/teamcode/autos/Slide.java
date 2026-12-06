@@ -66,8 +66,9 @@ public class Slide extends LinearOpMode {
     public Command autoRoutine() {
         return sequential(
                 follow(follower, park())
-//               instant(()-> PoseStorage.pose = robot.getPose()),
-//        instant(()PoseStorage.hasPose = true)
+               ,
+                instant(() ->  PoseStorage.pose = robot.getPose()),
+                instant(() ->PoseStorage.hasPose = true)
         );
     }
 

@@ -14,6 +14,7 @@ import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.intake.intakeServos;
 import org.firstinspires.ftc.teamcode.subsystems.transfer.Transfer;
 import org.firstinspires.ftc.teamcode.subsystems.turret.Shooter;
+import org.firstinspires.ftc.teamcode.subsystems.turret.ShotSolver;
 import org.firstinspires.ftc.teamcode.subsystems.turret.Turret;
 
 import java.util.List;
@@ -23,26 +24,33 @@ public class Robot {
     public final Follower follower;
     public final Intake intake;
     public final Transfer transfer;
+    public final ShotSolver solver = new ShotSolver();   // must exist before Shooter is built
     public final Shooter shooter;
     public final intakeServos servos;
     public final Turret turret;
-    private boolean transferOn = false;
     public final RobotCommands commands;
-    private double aimErr = 0;
+
     public static final double DRIVER_FORWARD_RAD = Math.toRadians(0);
 
-    private double headingOffset = 0;
+    private final Pose startPose;
     private final List<LynxModule> hubs;
+
+    private double headingOffset = 0;
+    private boolean transferOn = false;
 
     private long lastLoopNs = 0;
     private double loopHz = 0;
 
     // Aim state
     private boolean aiming = false;
+    private double aimErr = 0;
     private double lastErr = 0;
     private long lastAimNs = 0;
+    private long aimedSinceNs = 0;
 
     public Robot(HardwareMap hardwareMap, Pose startPose) {
+        this.startPose = startPose;
+
         hubs = hardwareMap.getAll(LynxModule.class);
         for (LynxModule hub : hubs) {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
@@ -50,10 +58,12 @@ public class Robot {
 
         follower = Constants.create(hardwareMap);
         follower.setPose(startPose);
+        follower.update();
+        follower.update();
 
         intake = new Intake(hardwareMap);
         transfer = new Transfer(hardwareMap);
-        shooter = new Shooter(hardwareMap, () -> follower.pose());
+        shooter = new Shooter(hardwareMap, () -> follower.pose(), solver);
         turret = new Turret(hardwareMap);
         servos = new intakeServos(hardwareMap);
 
@@ -73,35 +83,51 @@ public class Robot {
         lastLoopNs = now;
 
         follower.update();
-        if (aiming || shooter.isEnabled()) aimErr = computeAimErr();   // continuous while tracking/shooting
+
+        if (aiming || shooter.isEnabled()) {
+            refreshSolver();
+            aimErr = computeAimErr();
+
+            // Aim counts only once it stays in tolerance and has stopped rotating
+            boolean ok = Math.abs(aimErr) < Math.toRadians(TurretConfig.aimToleranceDeg)
+                    && Math.abs(follower.velocity().omega)
+                    < Math.toRadians(TurretConfig.aimMaxOmegaDeg);
+            if (ok) {
+                if (aimedSinceNs == 0) aimedSinceNs = now;
+            } else {
+                aimedSinceNs = 0;
+            }
+        } else {
+            aimedSinceNs = 0;
+        }
+
         turret.update();
         shooter.update();
-        servos.updateLight(commands.isShooting(), commands.isFeeding(), transferOn);    }
+        servos.updateLight(commands.isShooting(), commands.isFeeding(), transferOn);
+    }
+
+    /** Re-applies the start pose. Call once at START, after the Pinpoint has finished calibrating. */
+    public void reapplyStartPose() {
+        follower.setPose(startPose);
+        follower.update();
+        follower.update();
+    }
 
     public double getLoopHz() { return loopHz; }
 
     public void stop() {
         aiming = false;
-        shooter.setEnabled(false);
+        shooter.halt();
         intake.stop();
         transfer.stop();
-        servos.updateLight(commands.isShooting(), commands.isFeeding(), transferOn);
+        servos.updateLight(false, false, false);
     }
 
     // ---------------- Drive ----------------
 
-    public void zeroHeading() {
-        headingOffset = follower.pose().heading() - DRIVER_FORWARD_RAD;
-    }
-
-    public void useFieldHeading() {
-        headingOffset = DRIVER_FORWARD_RAD;
-    }
-
-    public double getFieldHeading() {
-        return follower.pose().heading() - headingOffset;
-    }
-
+    public void zeroHeading() { headingOffset = follower.pose().heading() - DRIVER_FORWARD_RAD; }
+    public void useFieldHeading() { headingOffset = DRIVER_FORWARD_RAD; }
+    public double getFieldHeading() { return follower.pose().heading() - headingOffset; }
     public Pose getPose() { return follower.pose(); }
 
     public void driveFieldCentric(double forward, double lateral, double turn,
@@ -124,23 +150,40 @@ public class Robot {
 
     // ---------------- Aim ----------------
 
-    public void setAiming(boolean on) { aiming = on; lastAimNs = 0; }
+    public void setAiming(boolean on) {
+        aiming = on;
+        lastAimNs = 0;
+        aimedSinceNs = 0;
+        if (on) {
+            refreshSolver();
+            aimErr = computeAimErr();
+        }
+    }
+
     public boolean isAiming() { return aiming; }
+
+    private void refreshSolver() {
+        solver.update(follower.pose(), follower.velocity().vx, follower.velocity().vy);
+    }
 
     /** Radians the robot must turn (+ = CCW) so the shooter points at the goal. */
     private double computeAimErr() {
         Pose p = follower.pose();
         double[] z = TurretConfig.zone(p);
-        double err = Math.atan2(z[1] - p.y(), z[0] - p.x())
-                - p.heading() - Math.toRadians(TurretConfig.shooterOffsetDeg + z[2]);
+        double angle = (ShotSolver.enabled && solver.isValid())
+                ? solver.getAimAngle()
+                : Math.atan2(z[1] - p.y(), z[0] - p.x());
+        double err = angle - p.heading() - Math.toRadians(TurretConfig.shooterOffsetDeg + z[2]);
         return Math.atan2(Math.sin(err), Math.cos(err));
     }
 
     /** Cached once per loop while aiming or shooting. */
     public double aimErrorRad() { return aimErr; }
 
+    /** In tolerance and not rotating for at least aimSettleMs. */
     public boolean isAimed() {
-        return Math.abs(aimErr) < Math.toRadians(TurretConfig.aimToleranceDeg);
+        return aimedSinceNs != 0
+                && (System.nanoTime() - aimedSinceNs) > TurretConfig.aimSettleMs * 1e6;
     }
 
     private double aimTurn() {
@@ -151,7 +194,7 @@ public class Robot {
         lastAimNs = now;
         lastErr = err;
 
-        if (isAimed()) return 0;
+        if (Math.abs(err) < Math.toRadians(TurretConfig.aimToleranceDeg)) return 0;
         double out = TurretConfig.aimKP * err + TurretConfig.aimKD * d
                 + Math.copySign(TurretConfig.aimMinPower, err);
         return Math.max(-TurretConfig.aimMaxTurn, Math.min(TurretConfig.aimMaxTurn, out));
@@ -164,12 +207,6 @@ public class Robot {
         if (dir > 0) transfer.forward();
         else if (dir < 0) transfer.reverse();
         else transfer.stop();
-    }
-
-    public void setIntake(int dir) {
-        if (dir > 0) intake.forward();
-        else if (dir < 0) intake.reverse();
-        else intake.stop();
     }
 
     public void setTransfer0(int dir) {
@@ -185,6 +222,13 @@ public class Robot {
         else if (dir < 0) transfer.transfer1reverse();
         else transfer.stop();
     }
+
+    public void setIntake(int dir) {
+        if (dir > 0) intake.forward();
+        else if (dir < 0) intake.reverse();
+        else intake.stop();
+    }
+
     // ---------------- Servos ----------------
 
     public void toggleStopper() { servos.toggleStopper(); }
@@ -198,7 +242,16 @@ public class Robot {
 
     // ---------------- Shooter ----------------
 
-    public void toggleShooter() { shooter.setEnabled(!shooter.isEnabled()); }
-    public void setShooter(boolean on) { shooter.setEnabled(on); }
+    public void toggleShooter() { setShooter(!shooter.isEnabled()); }
+
+    public void setShooter(boolean on) {
+        shooter.setEnabled(on);
+        aimedSinceNs = 0;
+        if (on) {
+            refreshSolver();
+            aimErr = computeAimErr();
+        }
+    }
+
     public boolean isShooterActive() { return shooter.isEnabled(); }
 }

@@ -49,6 +49,8 @@ public class TeleopMain extends OpMode {
 
     private boolean lastA, lastB, lastX, lastY, lastShare, lastOptions;
     private boolean lastR3, lastDpadDown, lastShooting;
+    private boolean lastLeft2, lastRight2;
+    private static final double AIM_TRIM_STEP_DEG = 0.5;
     private long lastNectarNs = 0;
     private long lastTelemNs = 0;
 
@@ -149,8 +151,8 @@ public class TeleopMain extends OpMode {
         }
         if (gamepad1.y && !lastY) robot.toggleShooter();
 
-        if (gamepad1.share && !lastShare) robot.resetPose(RESET_POSE_A);
-        if (gamepad1.options && !lastOptions) robot.resetPose(RESET_POSE_B);
+        if ((gamepad1.share ||gamepad2.share)&& !lastShare) robot.resetPose(RESET_POSE_A);
+        if ((gamepad1.options ||gamepad2.options)&& !lastOptions) robot.resetPose(RESET_POSE_B);
 
         if (gamepad1.right_stick_button && !lastR3) {
             schedule(commands.isShooting() ? commands.stopShoot() : commands.shoot());
@@ -159,18 +161,38 @@ public class TeleopMain extends OpMode {
         if (gamepad1.dpad_down && !lastDpadDown) {
             schedule(robot.isAiming() ? commands.cancelFaceGoal() : commands.faceGoal());
         }
+        boolean left2 = gamepad2.dpad_left, right2 = gamepad2.dpad_right;
+
+        if (left2 && right2) {
+            if (!(lastLeft2 && lastRight2)) {      // both pressed together = clear the trim
+                robot.resetAimTrim();
+                gamepad2.rumble(200);
+            }
+        } else {
+            if (left2 && !lastLeft2) {             // left = shooter points more to its left (CCW)
+                robot.adjustAimTrimDeg(AIM_TRIM_STEP_DEG);
+                gamepad2.rumble(60);
+            }
+            if (right2 && !lastRight2) {           // right = more to its right (CW)
+                robot.adjustAimTrimDeg(-AIM_TRIM_STEP_DEG);
+                gamepad2.rumble(60);
+            }
+        }
+
 
         // Driver 2: nectar blocker nudge
         long now = System.nanoTime();
         double dt = lastNectarNs == 0 ? 0 : Math.min((now - lastNectarNs) / 1e9, 0.1);
         lastNectarNs = now;
-        if (gamepad2.dpad_up) robot.nudgeNectarBlocker(TeleopConfig.nectarRatePerSec * dt);
-        else if (gamepad2.dpad_down) robot.nudgeNectarBlocker(-TeleopConfig.nectarRatePerSec * dt);
+        if (gamepad2.dpad_down) robot.nudgeNectarBlocker(TeleopConfig.nectarRatePerSec * dt);
+        else if (gamepad2.dpad_up) robot.nudgeNectarBlocker(-TeleopConfig.nectarRatePerSec * dt);
 
         lastA = gamepad1.a;
         lastB = gamepad1.b;
         lastX = gamepad1.x;
         lastY = gamepad1.y;
+        lastLeft2 = left2;
+        lastRight2 = right2;
         lastShare = gamepad1.share;
         lastOptions = gamepad1.options;
         lastR3 = gamepad1.right_stick_button;
@@ -191,6 +213,7 @@ public class TeleopMain extends OpMode {
         telemetry.addData("Shooter actual", "%.0f", robot.shooter.getShooterVel());
         telemetry.addData("Pose", "%.1f, %.1f, %.1f deg",
                 p.x(), p.y(), Math.toDegrees(p.heading()));
+        telemetry.addData("Aim trim (deg)", "%.1f", robot.getAimTrimDeg());
         telemetry.update();
     }
 

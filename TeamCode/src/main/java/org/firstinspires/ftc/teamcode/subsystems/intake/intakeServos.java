@@ -65,7 +65,7 @@ public class intakeServos {
      * Feeding: flash red/green. Shoot sequence (spinning up/aiming): solid red.
      * Transfer running: solid green. Otherwise: off.
      */
-    public void updateLight(boolean shooting, boolean feeding, boolean transferOn) {
+    public void updateLight(boolean shooting, boolean feeding, boolean transferOn,boolean reinit) {
         if (light == null) return;
 
         double pos;
@@ -74,7 +74,10 @@ public class intakeServos {
             pos = phase ? LIGHT_PURPLE : LIGHT_GREEN;
         } else if (shooting) {
             pos = LIGHT_GREEN;
-        } else {
+        }
+        else if(reinit){
+            pos = LIGHT_PURPLE;
+        }else {
             pos = LIGHT_RED;
         }
 

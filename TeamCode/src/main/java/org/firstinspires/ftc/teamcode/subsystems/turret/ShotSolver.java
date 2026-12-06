@@ -14,13 +14,13 @@ import org.firstinspires.ftc.teamcode.config.TurretConfig;
 public class ShotSolver {
 
     // ---- Tunables (live in Panels) ----
-    public static boolean enabled = false;        // OFF = old behavior exactly
+    public static boolean enabled = true;        // OFF = old behavior exactly
     public static double latencySec = 0.05;       // pose projected this far ahead (loop + release delay)
     public static double minSpeed = 2.0;          // in/s, below this treat as stationary
 
     // Time of flight: simple model (default) or projectile physics
     public static double tofBase = 0.15, tofPerInch = 0.0167;
-    public static boolean usePhysicsTof = false;
+    public static boolean usePhysicsTof = true;
     public static double goalHeightIn = 20;       // goal height above launch point (in) - MEASURE
     public static double launchAngleDeg = 12;     // fixed launch angle above horizontal - MEASURE
     public static double G = 386.1;               // in/s^2

@@ -19,6 +19,9 @@ public class Shooter {
     private boolean enabled = false;
     private double trim = 0;
     private final ShotSolver solver;
+    private double distOverride = Double.NaN;
+    public void setDistanceOverride(double d) { distOverride = d; }
+    public void clearDistanceOverride() { distOverride = Double.NaN; }
 
     private double target = 0;
     private double appliedP = Double.NaN, appliedI, appliedD, appliedF;
@@ -61,7 +64,9 @@ public class Shooter {
         } else {
             Pose p = pose.get();
             double[] z = TurretConfig.zone(p);
-            double d = Math.hypot(z[0] - p.x(), z[1] - p.y());
+            double d = Double.isNaN(distOverride)
+                    ? Math.hypot(z[0] - p.x(), z[1] - p.y())
+                    : distOverride;
             t = ShooterConfig.velocityFor(d) + z[3] + trim;
         }
 

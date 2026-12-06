@@ -47,6 +47,8 @@ public class Robot {
     private double lastErr = 0;
     private long lastAimNs = 0;
     private long aimedSinceNs = 0;
+    private double aimTrimRad = 0;
+
 
     public Robot(HardwareMap hardwareMap, Pose startPose) {
         this.startPose = startPose;
@@ -103,7 +105,7 @@ public class Robot {
 
         turret.update();
         shooter.update();
-        servos.updateLight(commands.isShooting(), commands.isFeeding(), transferOn);
+        servos.updateLight(commands.isShooting(), commands.isFeeding(), transferOn,false);
     }
 
     /** Re-applies the start pose. Call once at START, after the Pinpoint has finished calibrating. */
@@ -120,7 +122,7 @@ public class Robot {
         shooter.halt();
         intake.stop();
         transfer.stop();
-        servos.updateLight(false, false, false);
+        servos.updateLight(false, false, false,false);
     }
 
     // ---------------- Drive ----------------
@@ -173,7 +175,8 @@ public class Robot {
         double angle = (ShotSolver.enabled && solver.isValid())
                 ? solver.getAimAngle()
                 : Math.atan2(z[1] - p.y(), z[0] - p.x());
-        double err = angle - p.heading() - Math.toRadians(TurretConfig.shooterOffsetDeg + z[2]);
+        double err = angle - p.heading() - Math.toRadians(TurretConfig.shooterOffsetDeg + z[2])
+                + aimTrimRad;
         return Math.atan2(Math.sin(err), Math.cos(err));
     }
 
@@ -252,6 +255,13 @@ public class Robot {
             aimErr = computeAimErr();
         }
     }
+    public void adjustAimTrimDeg(double deg) {
+        double limit = Math.toRadians(10);   // cap so a stuck button can't wander off
+        aimTrimRad = Math.max(-limit, Math.min(limit, aimTrimRad + Math.toRadians(deg)));
+    }
+
+    public void resetAimTrim() { aimTrimRad = 0; }
+    public double getAimTrimDeg() { return Math.toDegrees(aimTrimRad); }
 
     public boolean isShooterActive() { return shooter.isEnabled(); }
 }

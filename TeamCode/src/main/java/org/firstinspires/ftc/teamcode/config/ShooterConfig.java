@@ -6,8 +6,8 @@ import com.pedropathing.math.Pose;
 
 @Configurable
 public class ShooterConfig {
-    public static double IDLE_VELOCITY = 0;
-    public static double MIN_VELOCITY = 1160;
+    public static double IDLE_VELOCITY = 1160;
+    public static double MIN_VELOCITY = 900;
     // true = idle at the same speed as shooting (flywheel stays spun up); false = IDLE_VELOCITY
     public static boolean idleSameAsShoot = false;
 
@@ -20,7 +20,7 @@ public class ShooterConfig {
     public static double velocityTolerance = 10;
     public static double stableMs = 100;
 
-    public static boolean manualMode = true;
+    public static boolean manualMode = false;
     public static double manualVelocity = 1100;
 
     // v = a*d^3 + b*d^2 + c*d + e

@@ -19,9 +19,9 @@ public class ShotSolver {
     public static double minSpeed = 2.0;          // in/s, below this treat as stationary
 
     // Time of flight: simple model (default) or projectile physics
-    public static double tofBase = 0.15, tofPerInch = 0.0082;
+    public static double tofBase = 0.16, tofPerInch = 0.01;
     public static boolean usePhysicsTof = true;
-    public static double goalHeightIn = 10;       // goal height above launch point (in) - MEASURE
+    public static double goalHeightIn = 20;       // goal height above launch point (in) - MEASURE
     public static double launchAngleDeg = 12;     // fixed launch angle above horizontal - MEASURE
     public static double G = 386.1;               // in/s^2
 

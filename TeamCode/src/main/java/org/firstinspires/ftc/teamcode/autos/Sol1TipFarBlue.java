@@ -84,9 +84,9 @@ public class Sol1TipFarBlue extends LinearOpMode {
 
     private Command tippedRoutine() {
         return sequential(
-                waitMs(250),
+//                waitMs(250),
 
-                shootVolley(-6.0),
+                shootVolley(-10),
 
                 instant(() -> robot.toggleFlowerArm()),
 
@@ -131,15 +131,16 @@ public class Sol1TipFarBlue extends LinearOpMode {
 
         intakeServos = new intakeServos(hardwareMap);
 
-        hive = new HiveDetector(hardwareMap);
-        HiveDetector.tagId = 43;
-        HiveDetector.pipeline=0;
+        hive = new HiveDetector(hardwareMap, 0,41);
+//        HiveDetector.tagId = 43;
+//        HiveDetector.pipeline=0;
 
 
         // ---------------- WAIT FOR START ----------------
 
         telemetry.addLine("READY");
         telemetry.addLine("Press START to begin tag detection");
+//        telemetry.addData("tag",HiveDetector.getTagger(41));
         telemetry.update();
 
         waitForStart();
@@ -152,14 +153,14 @@ public class Sol1TipFarBlue extends LinearOpMode {
 
         // ---------------- WAIT FOR APRILTAG 42 ----------------
 
-        telemetry.addLine("WAITING FOR APRILTAG 42");
-        HiveDetector.tagId = 43;
-        HiveDetector.pipeline=0;
+//        telemetry.addLine("WAITING FOR APRILTAG 42");
+//        HiveDetector.tagId = 43;
+//        HiveDetector.pipeline=0;
         telemetry.update();
 
         while (opModeIsActive() && !isStopRequested()) {
-            HiveDetector.tagId = 43;
-            HiveDetector.pipeline=0;
+//            HiveDetector.tagId = 43;
+//            HiveDetector.pipeline=0;
             hive.update();
 
             telemetry.addData(

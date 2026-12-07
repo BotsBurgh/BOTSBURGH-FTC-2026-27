@@ -111,10 +111,20 @@ public class Robot {
     }
 
     /** Re-applies the start pose. Call once at START, after the Pinpoint has finished calibrating. */
-    public void reapplyStartPose() {
-        follower.setPose(startPose);
-        follower.update();
-        follower.update();
+//    private final Pose startPose;        // field
+// first line of the constructor: this.startPose = startPose;
+
+    /** Sets the start pose and retries (up to ~0.5 s) until the follower actually reports it. */
+    public boolean reapplyStartPose() {
+        long end = System.nanoTime() + 500_000_000L;
+        do {
+            follower.setPose(startPose);
+            follower.update();
+            Pose p = follower.pose();
+            if (Math.hypot(p.x() - startPose.x(), p.y() - startPose.y()) < 1.0) return true;
+            try { Thread.sleep(10); } catch (InterruptedException e) { return false; }
+        } while (System.nanoTime() < end);
+        return false;   // never took: caller should show a warning
     }
 
     public double getLoopHz() { return loopHz; }

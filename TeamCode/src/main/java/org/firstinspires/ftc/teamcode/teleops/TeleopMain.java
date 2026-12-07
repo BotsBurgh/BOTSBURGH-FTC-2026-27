@@ -34,7 +34,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Robot;
 @TeleOp(name = "TeleMAIN", group = "Drive")
 public class TeleopMain extends OpMode {
 
-    public static final Pose RESET_POSE_A = new Pose(12, 130, Math.toRadians(0));
+    public static final Pose RESET_POSE_A = new Pose(12, 130, Math.toRadians(180));
     public static final Pose RESET_POSE_B = new Pose(9, 5, Math.toRadians(180));
     private static final Pose START_POSE = new Pose(9, 5, Math.toRadians(180)); // used if no pose from auto
 
@@ -53,35 +53,39 @@ public class TeleopMain extends OpMode {
     private static final double AIM_TRIM_STEP_DEG = 0.5;
     private long lastNectarNs = 0;
     private long lastTelemNs = 0;
-    private boolean carriedPose = false;
+    private Pose startPose;
+    boolean carriedPose = false;
 
     @Override
     public void init() {
         Scheduler.reset();
         carriedPose = PoseStorage.hasPose;
-        Pose start = carriedPose ? PoseStorage.pose : START_POSE;
-        PoseStorage.hasPose = false;   // consume it: a second INIT starts fresh from START_POSE
-        robot = new Robot(hardwareMap, start);
-        commands = robot.commands;   // one instance, shared with the light
+        startPose = carriedPose ? PoseStorage.pose : RESET_POSE_B;   // no auto pose -> start B
+        // do NOT clear hasPose here; auto overwrites it every loop anyway
+        robot = new Robot(hardwareMap, startPose);
+        commands = robot.commands;
         telemetry.setMsTransmissionInterval(250);
     }
 
-
     @Override
     public void init_loop() {
-        robot.update();                // not robot.follower.update(), see below
+        robot.follower.update();   // keeps the displayed pose live (does not touch the shooter)
         Pose p = robot.getPose();
-        telemetry.addData("carried from auto", carriedPose);
-        telemetry.addData("x", "%.1f", p.x());
-        telemetry.addData("y", "%.1f", p.y());
-        telemetry.addData("heading (deg)", "%.1f", Math.toDegrees(p.heading()));
+        boolean poseOk = robot.reapplyStartPose();
+        telemetry.addData("Pose set OK", poseOk);
+        telemetry.addData("Start source", carriedPose ? "AUTO" : "RESET_POSE_B");
+        telemetry.addData("Expected", "%.1f, %.1f, %.1f deg",
+                startPose.x(), startPose.y(), Math.toDegrees(startPose.heading()));
+        telemetry.addData("Actual", "%.1f, %.1f, %.1f deg",
+                p.x(), p.y(), Math.toDegrees(p.heading()));
         telemetry.update();
     }
 
     @Override
     public void start() {
+        robot.reapplyStartPose();   // after the Pinpoint has finished calibrating
+        robot.useFieldHeading();    // same drive frame as the reset buttons, always
         robot.update();
-        if (!carriedPose) robot.zeroHeading();
     }
 
     @Override
@@ -94,11 +98,21 @@ public class TeleopMain extends OpMode {
         Scheduler.execute();
 
         boolean shooting = commands.isShooting();
-        if (shooting && !lastShooting) {
-            gamepad1.rumble(250);
-            gamepad2.rumble(250);
+        if (shooting) {
+            // Continuously refresh a short rumble while shooting is active
+            if (!gamepad1.isRumbling()) {
+                gamepad1.rumble(100);
+            }
+            if (!gamepad2.isRumbling()) {
+                gamepad2.rumble(100);
+            }
+        } else if (lastShooting) {
+            // Immediately cancel any leftover rumble when shooting stops
+            gamepad1.stopRumble();
+            gamepad2.stopRumble();
         }
         lastShooting = shooting;
+
 
         long now = System.nanoTime();
         if (now - lastTelemNs > TELEMETRY_PERIOD_NS) {

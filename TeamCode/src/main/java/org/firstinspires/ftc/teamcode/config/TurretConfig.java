@@ -22,10 +22,10 @@ public class TurretConfig {
 
     // Quadrant 0 = low-y, low-x | 1 = low-y, high-x | 2 = high-y, low-x | 3 = high-y, high-x
 // aimX/aimY = point to aim at, trim = degrees (+ = shooter points more clockwise), vel = ticks/s added
-    public static double q0X = 52, q0Y = 54.5, q0Trim = 6.5, q0Vel = 0;
-    public static double q1X = 52, q1Y = 54.5, q1Trim = 5, q1Vel = -3;
+    public static double q0X = 52, q0Y = 54.5, q0Trim = 6.5, q0Vel = -5;
+    public static double q1X = 52, q1Y = 54.5, q1Trim = 5, q1Vel = -6;
     public static double q2X = 59, q2Y = 88, q2Trim = 0, q2Vel = 0;
-    public static double q3X = 59, q3Y = 88, q3Trim = 0, q3Vel = 0;
+    public static double q3X = 57, q3Y = 88, q3Trim = 0, q3Vel = 0;
 
     /**
      * Returns {aimX, aimY, aimTrimDeg, velTrim} for the quadrant the robot is in.

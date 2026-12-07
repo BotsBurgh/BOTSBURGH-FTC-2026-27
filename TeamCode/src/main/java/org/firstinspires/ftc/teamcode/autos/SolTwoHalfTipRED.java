@@ -23,12 +23,12 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
 
 @Autonomous(name = "Sol2.5Tip", group = "Autonomous", preselectTeleOp = "TeleMAIN")
-public class SolTwoHalfTip extends LinearOpMode {
+public class SolTwoHalfTipRED extends LinearOpMode {
 
     private Follower follower;
     private Robot robot;
     private intakeServos intakeServos;
-    private static final long FEED_MS = 1250;
+    private static final long FEED_MS = 1000;
 
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
@@ -58,11 +58,13 @@ public class SolTwoHalfTip extends LinearOpMode {
 
     private final Pose angleFlower2 = poseFactory.of(24.676, 46.4382, -94.7618);
     private final Pose angleFlower2Control1 = poseFactory.of(31.3232, 126.2356, 0);
-    private final Pose flower2 = poseFactory.of(19.2127, 46.074, -176.1859);
-    private final Pose shoot3 = poseFactory.of(57.638, 124.1995, -90);
+    private final Pose flower2 = poseFactory.of(19.2127, 46.074, 180);
+    private final Pose shoot3 = poseFactory.of(25.7687, 124.3816, 128);
     private final Pose shoot3Control1 = poseFactory.of(17.2321, 111.7039, 0);
-    private final Pose shoot3Segment2Start = poseFactory.of(57.638, 124.1995, 26.5867);
-    private final Pose shoot3Segment2End = poseFactory.of(57.638, 124.1995, 270);
+    private final Pose shoot3Segment2Start = poseFactory.of(25.7687, 124.3816, 73.7789);
+    private final Pose shoot3Segment2End = poseFactory.of(25.7687, 124.3816, 128);
+    private final Pose point11Start = poseFactory.of(25.7687, 124.3816, 270);
+    private final Pose point11 = poseFactory.of(18, 122, 270);
 
     private Command shootVolley(double trim) {
         return sequential(
@@ -84,7 +86,7 @@ public class SolTwoHalfTip extends LinearOpMode {
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                shootVolley(-4),
+                shootVolley(-9),
                 robot.commands.intake(),
                 instant(()-> intakeServos.setNectarBlockerAuto()),
                 follow(follower, garden()),
@@ -97,19 +99,27 @@ public class SolTwoHalfTip extends LinearOpMode {
                 follow(follower, anglePart1()),
                 instant(() -> robot.toggleFlowerArm()),
                 follow(follower, flower()),
-                waitMs(2000),
+                waitMs(1200),
                 follow(follower, slide()),
 
                 shootVolley(-6),
                 robot.commands.stopIntake(),
 
                 follow(follower, angleFlower2()),
-                instant(() -> robot.toggleFlowerArm()),
+//                instant(() -> robot.toggleFlowerArm()),
+//                waitMs(250),
+                robot.commands.intake(),
+
                 follow(follower,flower2()),
-                       follow(follower,shoot2()),
+                waitMs(750),
+                follow(follower,flower2BACK()),
+                instant(() -> robot.toggleFlowerArm()),
+                follow(follower,shoot3()),
+                shootVolley(4),
 
-
-                        follow(follower, park()),
+                follow(follower, path11()),
+                instant(()->intakeServos.toggleNectarBlocker()),
+//                instant(() -> robot.toggleFlowerArm()),
                 instant(() ->  PoseStorage.pose = robot.getPose()),
                 instant(() ->PoseStorage.hasPose = true)
         );
@@ -180,14 +190,19 @@ public class SolTwoHalfTip extends LinearOpMode {
     }
 
     public Path flower2() {
-        return Paths.line(angleFlower2, flower2).tangent();
+        return Paths.line(angleFlower2, flower2).constant(flower2);
+    }
+    public Path flower2BACK() {
+        return Paths.line(flower2, angleFlower2).constant(flower2);
     }
 
+
     public Path shoot3() {
-        return Paths.curve(flower2, shoot3Control1, shoot3).heading(Interpolator.piecewise().until(0.9091, Interpolator.tangent).until(1, Interpolator.linear(shoot3Segment2Start, shoot3Segment2End)));
+        return Paths.curve(angleFlower2, shoot3Control1, shoot3).heading(Interpolator.piecewise().until(0.9091, Interpolator.tangent).until(1, Interpolator.linear(shoot3Segment2Start, shoot3Segment2End)));
     }
-    public Path park() {
-        return Paths.curve(shoot2, parkControl1, park).reverseTangent();
+
+    public Path path11() {
+        return Paths.line(point11Start, point11).linear(point11Start, point11);
     }
 }
 

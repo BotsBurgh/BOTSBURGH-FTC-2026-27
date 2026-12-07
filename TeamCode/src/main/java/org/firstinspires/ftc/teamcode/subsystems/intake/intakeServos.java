@@ -65,19 +65,27 @@ public class intakeServos {
      * Feeding: flash red/green. Shoot sequence (spinning up/aiming): solid red.
      * Transfer running: solid green. Otherwise: off.
      */
-    public void updateLight(boolean shooting, boolean feeding, boolean transferOn,boolean reinit) {
+    public static long SHOOT_CYCLE_MS = 100;    // time on each color while feeding
+    public static long REINIT_FLASH_MS = 150;   // purple/red half period
+
+    /**
+     * Idle: red. Prepping to shoot: green. Feeding: fast purple/green/red cycle.
+     * Reinit (pose reset): flashing purple. transferOn is unused, kept so callers still compile.
+     */
+    public void updateLight(boolean shooting, boolean feeding, boolean transferOn, boolean reinit) {
         if (light == null) return;
 
+        long t = System.currentTimeMillis();
         double pos;
-        if (feeding&&shooting) {
-            boolean phase = (System.currentTimeMillis() / (PULSE_PERIOD_MS / 2)) % 2 == 0;
-            pos = phase ? LIGHT_PURPLE : LIGHT_GREEN;
+
+        if (shooting && feeding) {
+            int phase = (int) ((t / SHOOT_CYCLE_MS) % 3);
+            pos = phase == 0 ? LIGHT_PURPLE : (phase == 1 ? LIGHT_GREEN : LIGHT_RED);
         } else if (shooting) {
             pos = LIGHT_GREEN;
-        }
-        else if(reinit){
-            pos = LIGHT_PURPLE;
-        }else {
+        } else if (reinit) {
+            pos = ((t / REINIT_FLASH_MS) % 2 == 0) ? LIGHT_PURPLE : LIGHT_RED;
+        } else {
             pos = LIGHT_RED;
         }
 

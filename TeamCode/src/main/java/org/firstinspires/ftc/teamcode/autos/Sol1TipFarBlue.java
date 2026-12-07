@@ -153,10 +153,13 @@ public class Sol1TipFarBlue extends LinearOpMode {
         // ---------------- WAIT FOR APRILTAG 42 ----------------
 
         telemetry.addLine("WAITING FOR APRILTAG 42");
+        HiveDetector.tagId = 43;
+        HiveDetector.pipeline=0;
         telemetry.update();
 
         while (opModeIsActive() && !isStopRequested()) {
-
+            HiveDetector.tagId = 43;
+            HiveDetector.pipeline=0;
             hive.update();
 
             telemetry.addData(

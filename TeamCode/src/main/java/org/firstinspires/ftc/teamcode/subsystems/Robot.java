@@ -8,6 +8,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.commands.RobotCommands;
+import org.firstinspires.ftc.teamcode.config.ShooterConfig;
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
@@ -86,7 +87,7 @@ public class Robot {
 
         follower.update();
 
-        if (aiming || shooter.isEnabled()) {
+        if (aiming || shooter.isEnabled() || ShooterConfig.idleSameAsShoot) {
             refreshSolver();
             aimErr = computeAimErr();
 
@@ -105,7 +106,8 @@ public class Robot {
 
         turret.update();
         shooter.update();
-        servos.updateLight(commands.isShooting(), commands.isFeeding(), transferOn,false);
+        servos.updateLight(commands.isShooting(), commands.isFeeding(), transferOn,
+                System.nanoTime() < reinitUntilNs);
     }
 
     /** Re-applies the start pose. Call once at START, after the Pinpoint has finished calibrating. */
@@ -144,10 +146,14 @@ public class Robot {
         else follower.manual(powers);
     }
 
+    private long reinitUntilNs = 0;
+    private static final double REINIT_FLASH_S = 1.0;
+
     public void resetPose(Pose pose) {
         setAiming(false);
         follower.setPose(pose);
         useFieldHeading();
+        reinitUntilNs = System.nanoTime() + (long) (REINIT_FLASH_S * 1e9);
     }
 
     // ---------------- Aim ----------------

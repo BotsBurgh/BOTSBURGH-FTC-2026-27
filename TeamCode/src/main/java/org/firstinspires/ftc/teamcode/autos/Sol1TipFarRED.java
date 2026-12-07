@@ -138,9 +138,6 @@ public class Sol1TipFarRED extends LinearOpMode {
 
         // ---------------- WAIT FOR START ----------------
 
-        telemetry.addLine("READY");
-        telemetry.addLine("Press START to begin tag detection");
-        telemetry.update();
 
         waitForStart();
 
@@ -153,12 +150,15 @@ public class Sol1TipFarRED extends LinearOpMode {
         // ---------------- WAIT FOR APRILTAG 42 ----------------
 
         telemetry.addLine("WAITING FOR APRILTAG 42");
+        HiveDetector.tagId = 30;
+        HiveDetector.pipeline=1;
         telemetry.update();
 
         while (opModeIsActive() && !isStopRequested()) {
 
             hive.update();
-
+            HiveDetector.tagId = 30;
+            HiveDetector.pipeline=1;
             telemetry.addData(
                     "Limelight",
                     hive.seesTag() ? "TAG 41 DETECTED" : "SEARCHING..."

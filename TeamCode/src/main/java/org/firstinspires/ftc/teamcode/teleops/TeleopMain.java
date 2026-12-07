@@ -53,21 +53,25 @@ public class TeleopMain extends OpMode {
     private static final double AIM_TRIM_STEP_DEG = 0.5;
     private long lastNectarNs = 0;
     private long lastTelemNs = 0;
+    private boolean carriedPose = false;
 
     @Override
     public void init() {
         Scheduler.reset();
-        Pose start = PoseStorage.hasPose ? PoseStorage.pose : START_POSE;
+        carriedPose = PoseStorage.hasPose;
+        Pose start = carriedPose ? PoseStorage.pose : START_POSE;
+        PoseStorage.hasPose = false;   // consume it: a second INIT starts fresh from START_POSE
         robot = new Robot(hardwareMap, start);
         commands = robot.commands;   // one instance, shared with the light
         telemetry.setMsTransmissionInterval(250);
     }
 
+
     @Override
     public void init_loop() {
-        robot.follower.update();     // keeps the pose live on the init screen
+        robot.update();                // not robot.follower.update(), see below
         Pose p = robot.getPose();
-        telemetry.addData("hasPose", PoseStorage.hasPose);
+        telemetry.addData("carried from auto", carriedPose);
         telemetry.addData("x", "%.1f", p.x());
         telemetry.addData("y", "%.1f", p.y());
         telemetry.addData("heading (deg)", "%.1f", Math.toDegrees(p.heading()));
@@ -76,9 +80,8 @@ public class TeleopMain extends OpMode {
 
     @Override
     public void start() {
-        robot.reapplyStartPose();    // after Pinpoint calibration
-        robot.useFieldHeading();
         robot.update();
+        if (!carriedPose) robot.zeroHeading();
     }
 
     @Override

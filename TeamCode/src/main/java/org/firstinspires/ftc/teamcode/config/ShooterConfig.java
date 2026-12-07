@@ -8,6 +8,13 @@ import com.pedropathing.math.Pose;
 public class ShooterConfig {
     public static double IDLE_VELOCITY = 0;
     public static double MIN_VELOCITY = 0;
+    // true = idle at the same speed as shooting (flywheel stays spun up); false = IDLE_VELOCITY
+    public static boolean idleSameAsShoot = false;
+
+    /** Idle target, given the speed the shooter would use when shooting. */
+    public static double idleVelocityFor(double shootVelocity) {
+        return idleSameAsShoot ? shootVelocity : IDLE_VELOCITY;
+    }
     public static double MAX_VELOCITY = 1300;
     public static double kP = 415, kI = 0.0, kD = 0.001, kF = 13.8;
     public static double velocityTolerance = 10;

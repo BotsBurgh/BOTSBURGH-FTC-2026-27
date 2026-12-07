@@ -102,11 +102,11 @@ public class SolTwoHalfTip extends LinearOpMode {
 
                 shootVolley(-6),
                 robot.commands.stopIntake(),
-                instant(() -> robot.toggleFlowerArm()),
+
                 follow(follower, angleFlower2()),
+                instant(() -> robot.toggleFlowerArm()),
                 follow(follower,flower2()),
                        follow(follower,shoot2()),
-
 
 
                         follow(follower, park()),
@@ -187,7 +187,7 @@ public class SolTwoHalfTip extends LinearOpMode {
         return Paths.curve(flower2, shoot3Control1, shoot3).heading(Interpolator.piecewise().until(0.9091, Interpolator.tangent).until(1, Interpolator.linear(shoot3Segment2Start, shoot3Segment2End)));
     }
     public Path park() {
-        return Paths.curve(flower, parkControl1, park).reverseTangent();
+        return Paths.curve(shoot2, parkControl1, park).reverseTangent();
     }
 }
 

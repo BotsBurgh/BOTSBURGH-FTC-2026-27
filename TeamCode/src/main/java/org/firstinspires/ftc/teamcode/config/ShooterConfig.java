@@ -7,7 +7,7 @@ import com.pedropathing.math.Pose;
 @Configurable
 public class ShooterConfig {
     public static double IDLE_VELOCITY = 0;
-    public static double MIN_VELOCITY = 0;
+    public static double MIN_VELOCITY = 1160;
     // true = idle at the same speed as shooting (flywheel stays spun up); false = IDLE_VELOCITY
     public static boolean idleSameAsShoot = false;
 

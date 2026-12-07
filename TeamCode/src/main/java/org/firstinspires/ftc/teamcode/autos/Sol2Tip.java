@@ -22,7 +22,7 @@ import org.firstinspires.ftc.teamcode.subsystems.intake.intakeServos;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
 
-@Autonomous(name = "Sol2tip", group = "Autonomous")
+@Autonomous(name = "Sol2tip", group = "Autonomous", preselectTeleOp = "TeleMAIN")
 public class Sol2Tip extends LinearOpMode {
 
     private Follower follower;
@@ -81,17 +81,17 @@ public class Sol2Tip extends LinearOpMode {
                 follow(follower, garden()),
                 follow(follower, rotate()),
                 follow(follower, shoot2()),
-                shootVolley(0),
+                shootVolley(-12),
 
 
                 robot.commands.intake(),
                 follow(follower, anglePart1()),
                 instant(() -> robot.toggleFlowerArm()),
                 follow(follower, flower()),
-                waitMs(2500),
+                waitMs(2000),
                 follow(follower, slide()),
 
-                shootVolley(2),
+                shootVolley(-6),
                 robot.commands.stopIntake(),
                 instant(() -> robot.toggleFlowerArm()),
 

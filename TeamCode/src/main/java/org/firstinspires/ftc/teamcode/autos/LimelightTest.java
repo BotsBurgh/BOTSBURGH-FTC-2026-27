@@ -1,3 +1,4 @@
+
 package org.firstinspires.ftc.teamcode.autos;
 
 import com.pedropathing.api.PoseFactory;
@@ -24,6 +25,7 @@ public class LimelightTest extends LinearOpMode {
     private HiveDetector hive;
 
     private static final long FEED_MS = 1250;
+
     private boolean tipped;
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
@@ -42,57 +44,66 @@ public class LimelightTest extends LinearOpMode {
 
     private Command uprightRoutine() {
         return sequential(
-                shootVolley(0),
-                // TODO: upright path
-                instant(()->tipped = true)
-
+                instant(() -> tipped = false)
+                // Add upright path here
         );
     }
 
     private Command tippedRoutine() {
         return sequential(
-                // TODO: tipped path
-                instant(()->tipped = false)
+                instant(() -> tipped = true)
+                // Add tipped path here
         );
     }
-    public Command autoRoutine() {
 
-        return null;
+    public Command autoRoutine() {
+        return tipped ? tippedRoutine() : uprightRoutine();
     }
 
     // ---------------- OpMode ----------------
 
     @Override
     public void runOpMode() {
+
         Scheduler.reset();
+
         robot = new Robot(hardwareMap, start);
         follower = robot.follower;
-        hive = new HiveDetector(hardwareMap);   // created here, after hardwareMap exists
 
-        // Init loop: look at the hive until START
+        hive = new HiveDetector(hardwareMap);
+
+        // Init loop: detect AprilTag 42
         while (!isStarted() && !isStopRequested()) {
+
             hive.update();
 
-            String state = !hive.isConfident() ? "unsure"
-                    : (hive.isTipped() ? "TIPPED" : "UPRIGHT");
+            if (hive.seesTag()) {
+                telemetry.addLine("TIP");
+            } else {
+                telemetry.addLine("NO TAG");
+            }
 
-            // Manual override: gamepad1 dpad left = upright, right = tipped, down = back to camera
-            telemetry.addData("Hive", state);
-            telemetry.addData("Feature value", "%.1f", hive.getValue());
-            telemetry.addData("Votes up / tipped",
-                    hive.getUprightVotes() + " / " + hive.getTippedVotes());
+            telemetry.addData("Detected Tag 42", hive.seesTag());
+
             telemetry.update();
         }
-        if (isStopRequested()) return;
 
-        hive.latch();
-        boolean tipped = hive.isTipped();   // unsure defaults to upright
+        if (isStopRequested()) {
+            hive.stop();
+            return;
+        }
+
+        // Determine state at START
+        tipped = hive.seesTag();
+
         hive.stop();
 
         robot.reapplyStartPose();
+
         schedule(tipped ? tippedRoutine() : uprightRoutine());
 
         while (opModeIsActive()) {
+
             robot.update();
             Scheduler.execute();
 
@@ -102,17 +113,23 @@ public class LimelightTest extends LinearOpMode {
             telemetry.addData("heading", follower.pose().heading());
 
             if (follower.currentPath() != null) {
-                telemetry.addData("Path distance remaining", follower.distanceToEndpoint());
+                telemetry.addData(
+                        "Path distance remaining",
+                        follower.distanceToEndpoint()
+                );
+
                 telemetry.addData("Path number", follower.pathIndex());
             }
 
             PoseStorage.pose = robot.getPose();
             PoseStorage.hasPose = true;
+
             telemetry.update();
         }
 
         PoseStorage.pose = robot.getPose();
         PoseStorage.hasPose = true;
+
         Scheduler.reset();
         robot.stop();
     }

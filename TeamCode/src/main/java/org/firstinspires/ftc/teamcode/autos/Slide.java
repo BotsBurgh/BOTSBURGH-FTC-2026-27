@@ -66,9 +66,9 @@ public class Slide extends LinearOpMode {
     public Command autoRoutine() {
         return sequential(
                 follow(follower, park())
-               ,
-                instant(() ->  PoseStorage.pose = robot.getPose()),
-                instant(() ->PoseStorage.hasPose = true)
+
+//                instant(() ->  PoseStorage.pose = robot.getPose()),
+//                instant(() ->PoseStorage.hasPose = true)
         );
     }
 
@@ -96,12 +96,14 @@ public class Slide extends LinearOpMode {
                 telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
                 telemetry.addData("Path number", follower.pathIndex());
             }
-            PoseStorage.pose = robot.getPose();
-            PoseStorage.hasPose = true;
+            Pose p = robot.getPose();
+            if (opModeIsActive() && Math.hypot(p.x(), p.y()) > 1) {
+                PoseStorage.pose = p;
+            }//            PoseStorage.hasPose = true;
             telemetry.update();
         }
-        PoseStorage.pose = robot.getPose();
-        PoseStorage.hasPose = true;
+//        PoseStorage.pose = robot.getPose();
+//        PoseStorage.hasPose = true;
         robot.stop();
 
 

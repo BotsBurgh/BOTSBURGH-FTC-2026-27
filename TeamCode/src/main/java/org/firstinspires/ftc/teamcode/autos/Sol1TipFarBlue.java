@@ -46,7 +46,7 @@ public class Sol1TipFarBlue extends LinearOpMode {
     private final Pose slide = poseFactory.of(58.7307, 124.3816, 90);
 
     private final Pose parkStart = poseFactory.of(58.7307, 124.3816, 90);
-    private final Pose park = poseFactory.of(14, 135, 270);
+    private final Pose park = poseFactory.of(14, 134, 270);
     private final Pose parkControl1 = poseFactory.of(2.3574, 137.4262, 0);
 
 
@@ -106,14 +106,14 @@ public class Sol1TipFarBlue extends LinearOpMode {
                 robot.commands.stopIntake(),
 
 
-                shootVolley(-6.0),
+                shootVolley(-10),
 
                 follow(follower, park()),
-                instant(() -> robot.toggleFlowerArm()),
+                instant(() -> robot.toggleFlowerArm())
 
-                instant(() -> PoseStorage.pose = robot.getPose()),
+//                instant(() -> PoseStorage.pose = robot.getPose()),
 
-                instant(() -> PoseStorage.hasPose = true)
+//                instant(() -> PoseStorage.hasPose = true)
         );
     }
 
@@ -227,8 +227,10 @@ public class Sol1TipFarBlue extends LinearOpMode {
                 telemetry.addData("pose ",PoseStorage.pose);
             }
 
-            PoseStorage.pose = robot.getPose();
-            PoseStorage.hasPose = true;
+            Pose p = robot.getPose();
+            if (opModeIsActive() && Math.hypot(p.x(), p.y()) > 1) {
+                PoseStorage.pose = p;
+            }//            PoseStorage.hasPose = true;
 
             telemetry.update();
         }
@@ -236,8 +238,8 @@ public class Sol1TipFarBlue extends LinearOpMode {
 
         // ---------------- CLEANUP ----------------
 
-        PoseStorage.pose = robot.getPose();
-        PoseStorage.hasPose = true;
+//        PoseStorage.pose = robot.getPose();
+//        PoseStorage.hasPose = true;
 
         robot.stop();
     }

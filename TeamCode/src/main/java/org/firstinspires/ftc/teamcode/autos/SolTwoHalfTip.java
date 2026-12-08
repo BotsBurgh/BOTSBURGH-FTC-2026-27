@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode.autos;
 
-import static com.pedropathing.api.Paths.*;
 import com.pedropathing.api.Paths;
 
 import com.pedropathing.api.PoseFactory;
@@ -19,11 +18,10 @@ import com.pedropathing.paths.interpolator.Interpolator;
 import org.firstinspires.ftc.teamcode.config.PoseStorage;
 import org.firstinspires.ftc.teamcode.subsystems.intake.intakeServos;
 
-import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
 
 @Autonomous(name = "Sol2.5Tip", group = "Autonomous", preselectTeleOp = "TeleMAIN")
-public class SolTwoHalfTipRED extends LinearOpMode {
+public class SolTwoHalfTip extends LinearOpMode {
 
     private Follower follower;
     private Robot robot;
@@ -33,32 +31,32 @@ public class SolTwoHalfTipRED extends LinearOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(58.0032, 8.7284, 270);
+    private final Pose start = poseFactory.of(53.9, 6.6, 270);
     private final Pose shoot1 = poseFactory.of(58.1853, 9.2297, 90);
-    private final Pose garden = poseFactory.of(12.5, 4.5, 180);
+    private final Pose garden = poseFactory.of(8.4, 4, 180);
     private final Pose gardenSegment1Start = poseFactory.of(7.1934, 8.3771, 180);
     private final Pose gardenSegment1End = poseFactory.of(7.1934, 8.3771, 180);
     private final Pose gardenSegment2Start = poseFactory.of(7.1934, 8.3771, 180);
     private final Pose gardenSegment2End = poseFactory.of(7.1934, 8.3771, 180);
-    private final Pose rotateStart = poseFactory.of(7.1934, 8.3771, 180);
-    private final Pose rotate = poseFactory.of(19.0306, 23.6744, 270);
-    private final Pose shoot2 = poseFactory.of(57.2738, 122, -270);
+    private final Pose rotateStart = poseFactory.of(5, 6, 180);
+    private final Pose rotate = poseFactory.of(17, 21, 270);
+    private final Pose shoot2 = poseFactory.of(55, 120, -270);
     private final Pose shoot2Control1 = poseFactory.of(17.2055, 112.4307, 0);
     private final Pose shoot2Segment2Start = poseFactory.of(57.2738, 124.9279, -152.4153);
     private final Pose shoot2Segment2End = poseFactory.of(57.2738, 124.9279, 90);
-    private final Pose anglePart1Start = poseFactory.of(57.2738, 124.9279, 90);
+    private final Pose anglePart1Start = poseFactory.of(55, 122, 90);
     private final Pose anglePart1 = poseFactory.of(47.9862, 112.1802, 90);
-    private final Pose flower = poseFactory.of(48.3504, 125, 90);
-    private final Pose slideStart = poseFactory.of(48.3504, 123.5, 90);
-    private final Pose slide = poseFactory.of(59.6412, 123.5, 90);
+    private final Pose flower = poseFactory.of(46, 123, 90);
+    private final Pose slideStart = poseFactory.of(36, 121.5, 90);
+    private final Pose slide = poseFactory.of(57, 121.5, 90);
 
-    private final Pose park = poseFactory.of(17.3916, 115.094, -35.5774);
+    private final Pose park = poseFactory.of(15, 113, -35.5774);
     private final Pose parkControl1 = poseFactory.of(39.4611, 99.3069, 0);
 
 
     private final Pose angleFlower2 = poseFactory.of(24.676, 46.4382, -94.7618);
     private final Pose angleFlower2Control1 = poseFactory.of(31.3232, 126.2356, 0);
-    private final Pose flower2 = poseFactory.of(19.2127, 46.074, 180);
+    private final Pose flower2 = poseFactory.of(14.8, 46.074, 180);
     private final Pose shoot3 = poseFactory.of(25.7687, 124.3816, 128);
     private final Pose shoot3Control1 = poseFactory.of(17.2321, 111.7039, 0);
     private final Pose shoot3Segment2Start = poseFactory.of(25.7687, 124.3816, 73.7789);
@@ -114,14 +112,14 @@ public class SolTwoHalfTipRED extends LinearOpMode {
                 waitMs(750),
                 follow(follower,flower2BACK()),
                 instant(() -> robot.toggleFlowerArm()),
+                instant(()-> robot.toggleNectarBlocker()),
                 follow(follower,shoot3()),
                 shootVolley(4),
 
                 follow(follower, path11()),
-                instant(()->intakeServos.toggleNectarBlocker()),
+                instant(()->intakeServos.toggleNectarBlocker())
 //                instant(() -> robot.toggleFlowerArm()),
-                instant(() ->  PoseStorage.pose = robot.getPose()),
-                instant(() ->PoseStorage.hasPose = true)
+
         );
     }
 
@@ -147,13 +145,18 @@ public class SolTwoHalfTipRED extends LinearOpMode {
             if (follower.currentPath() != null) {
                 telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
                 telemetry.addData("Path number", follower.pathIndex());
+                telemetry.addData("pose", PoseStorage.pose);
+
+
             }
-            PoseStorage.pose = robot.getPose();
-            PoseStorage.hasPose = true;
+            Pose p = robot.getPose();
+            if (opModeIsActive() && Math.hypot(p.x(), p.y()) > 1) {
+                PoseStorage.pose = p;
+            }
             telemetry.update();
         }
-        PoseStorage.pose = robot.getPose();
-        PoseStorage.hasPose = true;
+//        PoseStorage.save(robot.getPose());
+//        PoseStorage.flush();
         robot.stop();
 
 

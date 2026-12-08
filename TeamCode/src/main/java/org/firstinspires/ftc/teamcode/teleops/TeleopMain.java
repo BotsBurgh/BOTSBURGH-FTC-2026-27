@@ -59,9 +59,8 @@ public class TeleopMain extends OpMode {
     @Override
     public void init() {
         Scheduler.reset();
-        carriedPose = PoseStorage.hasPose;
+        carriedPose = PoseStorage.pose != null;
         startPose = carriedPose ? PoseStorage.pose : RESET_POSE_B;   // no auto pose -> start B
-        // do NOT clear hasPose here; auto overwrites it every loop anyway
         robot = new Robot(hardwareMap, startPose);
         commands = robot.commands;
         telemetry.setMsTransmissionInterval(250);

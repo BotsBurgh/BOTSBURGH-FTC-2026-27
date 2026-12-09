@@ -19,6 +19,9 @@ public class Shooter {
     private boolean enabled = false;
     private double trim = 0;
     private final ShotSolver solver;
+    private double distOverride = Double.NaN;
+    public void setDistanceOverride(double d) { distOverride = d; }
+    public void clearDistanceOverride() { distOverride = Double.NaN; }
 
     private double target = 0;
     private double appliedP = Double.NaN, appliedI, appliedD, appliedF;
@@ -51,19 +54,23 @@ public class Shooter {
     public void update() {
         applyPidf();
 
-        double t;
-        if (!enabled) {
-            t = ShooterConfig.IDLE_VELOCITY;
-        } else if (ShooterConfig.manualMode) {
-            t = ShooterConfig.manualVelocity + trim;
+        // The speed the flywheel would run at while shooting, right now
+        double shootVelocity;
+        if (ShooterConfig.manualMode) {
+            shootVelocity = ShooterConfig.manualVelocity + trim;
         } else if (ShotSolver.enabled && solver.isValid()) {
-            t = solver.getFlywheel() + trim;
+            shootVelocity = solver.getFlywheel() + trim;
         } else {
             Pose p = pose.get();
             double[] z = TurretConfig.zone(p);
-            double d = Math.hypot(z[0] - p.x(), z[1] - p.y());
-            t = ShooterConfig.velocityFor(d) + z[3] + trim;
+            double d = Double.isNaN(distOverride)
+                    ? Math.hypot(z[0] - p.x(), z[1] - p.y())
+                    : distOverride;
+            shootVelocity = ShooterConfig.velocityFor(d) + z[3] + trim;
         }
+
+        // Idle runs at IDLE_VELOCITY, or at the shooting speed if idleSameAsShoot is on
+        double t = enabled ? shootVelocity : ShooterConfig.idleVelocityFor(shootVelocity);
 
         t = Math.max(ShooterConfig.MIN_VELOCITY, Math.min(ShooterConfig.MAX_VELOCITY, t));
         if (Math.abs(t - target) > 2) {
@@ -79,6 +86,7 @@ public class Shooter {
         } else {
             inBandSinceNs = 0;
         }
+
     }
 
     private void applyPidf() {

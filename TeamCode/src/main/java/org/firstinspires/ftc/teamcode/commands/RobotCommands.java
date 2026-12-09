@@ -21,7 +21,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Robot;
 public class RobotCommands {
 
     // Give up waiting (and feed anyway) after this long if aim or flywheel never finish
-    private static final double SHOOT_TIMEOUT_S = 2.5;
+    public static double SHOOT_TIMEOUT_S = 1.2;
 
     // Give up on a standalone face-goal turn after this long
     private static final double FACE_GOAL_TIMEOUT_S = 3.0;
@@ -60,6 +60,8 @@ public class RobotCommands {
      * (in parallel), then wait until aligned and velocity of flywheel is within deadband and turn on transfer.
      * The light is driven from Robot.update() using isShooting()/isFeeding().
      */
+    private static final double VELOCITY_DEADBAND = 1; // Adjust to your units (e.g., RPM)
+
     public Command shoot() {
         return sequential(
                 instant(() -> {
@@ -69,16 +71,25 @@ public class RobotCommands {
                     if (!robot.isStopperOpen()) robot.toggleStopper();
                     robot.setAiming(true);
                     robot.setShooter(true);
-
                 }),
                 waitUntil(() -> !shooting
-                        || (robot.isAimed() && robot.shooter.atTargetVelocity())
+                        || (robot.isAimed() && isShooterWithinDeadband())
                         || secondsSince(shootStartNs) > SHOOT_TIMEOUT_S),
-                waitMs(75),
-                instant(() -> { if (shooting) { feeding = true; robot.setTransfer(1); } })
+                waitMs(30),
+                instant(() -> {
+                    if (shooting) {
+                        feeding = true;
+                        robot.setTransfer(1);
+                    }
+                })
         );
     }
 
+    private boolean isShooterWithinDeadband() {
+        double currentVel = robot.shooter.getShooterVel(); // Replace with your actual getter
+        double targetVel = robot.shooter.getTargetVel(); // Replace with your actual getter
+        return Math.abs(targetVel - currentVel) <= VELOCITY_DEADBAND;
+    }
     public Command stopShoot() {
         return instant(() -> {
             shooting = false;

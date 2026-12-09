@@ -34,13 +34,13 @@ import org.firstinspires.ftc.teamcode.subsystems.Robot;
 @TeleOp(name = "TeleMAIN", group = "Drive")
 public class TeleopMain extends OpMode {
 
-    public static final Pose RESET_POSE_A = new Pose(12, 130, Math.toRadians(0));
+    public static final Pose RESET_POSE_A = new Pose(12, 130, Math.toRadians(180));
     public static final Pose RESET_POSE_B = new Pose(9, 5, Math.toRadians(180));
     private static final Pose START_POSE = new Pose(9, 5, Math.toRadians(180)); // used if no pose from auto
 
     private static final double TRIGGER_THRESHOLD = 0.5;
     private static final double MECHANISM_TRIGGER_THRESHOLD = 0.1;
-    private static final double DEADBAND = 0.05;
+    private static final double DEADBAND = 0.02;
     private static final boolean HOLD_ON_RELEASE = false;
     private static final long TELEMETRY_PERIOD_NS = 100_000_000L; // 10 Hz
 
@@ -49,33 +49,42 @@ public class TeleopMain extends OpMode {
 
     private boolean lastA, lastB, lastX, lastY, lastShare, lastOptions;
     private boolean lastR3, lastDpadDown, lastShooting;
+    private boolean lastLeft2, lastRight2;
+    private static final double AIM_TRIM_STEP_DEG = 0.5;
     private long lastNectarNs = 0;
     private long lastTelemNs = 0;
+    private Pose startPose;
+    boolean carriedPose = false;
 
     @Override
     public void init() {
         Scheduler.reset();
-        Pose start = PoseStorage.hasPose ? PoseStorage.pose : START_POSE;
-        robot = new Robot(hardwareMap, start);
-        commands = robot.commands;   // one instance, shared with the light
+        carriedPose = PoseStorage.pose != null;
+        startPose = carriedPose ? PoseStorage.pose : RESET_POSE_B;   // no auto pose -> start B
+        robot = new Robot(hardwareMap, startPose);
+        commands = robot.commands;
         telemetry.setMsTransmissionInterval(250);
+        RobotCommands.SHOOT_TIMEOUT_S = 0.5;
     }
 
     @Override
     public void init_loop() {
-        robot.follower.update();     // keeps the pose live on the init screen
+        robot.follower.update();   // keeps the displayed pose live (does not touch the shooter)
         Pose p = robot.getPose();
-        telemetry.addData("hasPose", PoseStorage.hasPose);
-        telemetry.addData("x", "%.1f", p.x());
-        telemetry.addData("y", "%.1f", p.y());
-        telemetry.addData("heading (deg)", "%.1f", Math.toDegrees(p.heading()));
+        boolean poseOk = robot.reapplyStartPose();
+        telemetry.addData("Pose set OK", poseOk);
+        telemetry.addData("Start source", carriedPose ? "AUTO" : "RESET_POSE_B");
+        telemetry.addData("Expected", "%.1f, %.1f, %.1f deg",
+                startPose.x(), startPose.y(), Math.toDegrees(startPose.heading()));
+        telemetry.addData("Actual", "%.1f, %.1f, %.1f deg",
+                p.x(), p.y(), Math.toDegrees(p.heading()));
         telemetry.update();
     }
 
     @Override
     public void start() {
-        robot.reapplyStartPose();    // after Pinpoint calibration
-        robot.useFieldHeading();
+        robot.reapplyStartPose();   // after the Pinpoint has finished calibrating
+        robot.useFieldHeading();    // same drive frame as the reset buttons, always
         robot.update();
     }
 
@@ -89,11 +98,21 @@ public class TeleopMain extends OpMode {
         Scheduler.execute();
 
         boolean shooting = commands.isShooting();
-        if (shooting && !lastShooting) {
-            gamepad1.rumble(250);
-            gamepad2.rumble(250);
+        if (shooting) {
+            // Continuously refresh a short rumble while shooting is active
+            if (!gamepad1.isRumbling()) {
+                gamepad1.rumble(70);
+            }
+            if (!gamepad2.isRumbling()) {
+                gamepad2.rumble(70);
+            }
+        } else if (lastShooting) {
+            // Immediately cancel any leftover rumble when shooting stops
+            gamepad1.stopRumble();
+            gamepad2.stopRumble();
         }
         lastShooting = shooting;
+
 
         long now = System.nanoTime();
         if (now - lastTelemNs > TELEMETRY_PERIOD_NS) {
@@ -149,8 +168,8 @@ public class TeleopMain extends OpMode {
         }
         if (gamepad1.y && !lastY) robot.toggleShooter();
 
-        if (gamepad1.share && !lastShare) robot.resetPose(RESET_POSE_A);
-        if (gamepad1.options && !lastOptions) robot.resetPose(RESET_POSE_B);
+        if ((gamepad1.share ||gamepad2.share)&& !lastShare) robot.resetPose(RESET_POSE_A);
+        if ((gamepad1.options ||gamepad2.options)&& !lastOptions) robot.resetPose(RESET_POSE_B);
 
         if (gamepad1.right_stick_button && !lastR3) {
             schedule(commands.isShooting() ? commands.stopShoot() : commands.shoot());
@@ -159,18 +178,38 @@ public class TeleopMain extends OpMode {
         if (gamepad1.dpad_down && !lastDpadDown) {
             schedule(robot.isAiming() ? commands.cancelFaceGoal() : commands.faceGoal());
         }
+        boolean left2 = gamepad2.dpad_left, right2 = gamepad2.dpad_right;
+
+        if (left2 && right2) {
+            if (!(lastLeft2 && lastRight2)) {      // both pressed together = clear the trim
+                robot.resetAimTrim();
+                gamepad2.rumble(200);
+            }
+        } else {
+            if (left2 && !lastLeft2) {             // left = shooter points more to its left (CCW)
+                robot.adjustAimTrimDeg(AIM_TRIM_STEP_DEG);
+                gamepad2.rumble(60);
+            }
+            if (right2 && !lastRight2) {           // right = more to its right (CW)
+                robot.adjustAimTrimDeg(-AIM_TRIM_STEP_DEG);
+                gamepad2.rumble(60);
+            }
+        }
+
 
         // Driver 2: nectar blocker nudge
         long now = System.nanoTime();
         double dt = lastNectarNs == 0 ? 0 : Math.min((now - lastNectarNs) / 1e9, 0.1);
         lastNectarNs = now;
-        if (gamepad2.dpad_up) robot.nudgeNectarBlocker(TeleopConfig.nectarRatePerSec * dt);
-        else if (gamepad2.dpad_down) robot.nudgeNectarBlocker(-TeleopConfig.nectarRatePerSec * dt);
+        if (gamepad2.dpad_down) robot.nudgeNectarBlocker(TeleopConfig.nectarRatePerSec * dt);
+        else if (gamepad2.dpad_up) robot.nudgeNectarBlocker(-TeleopConfig.nectarRatePerSec * dt);
 
         lastA = gamepad1.a;
         lastB = gamepad1.b;
         lastX = gamepad1.x;
         lastY = gamepad1.y;
+        lastLeft2 = left2;
+        lastRight2 = right2;
         lastShare = gamepad1.share;
         lastOptions = gamepad1.options;
         lastR3 = gamepad1.right_stick_button;
@@ -183,8 +222,6 @@ public class TeleopMain extends OpMode {
         Pose p = robot.getPose();
 
         telemetry.addData("Loop Hz", "%.0f", robot.getLoopHz());
-        telemetry.addData("Shooting", commands.isShooting());
-        telemetry.addData("Zone", zoneName(p));
         telemetry.addData("Distance (in)", "%.1f", ShooterConfig.distanceToGoal(p));
         telemetry.addData("Aim error (deg)", "%.1f", Math.toDegrees(robot.aimErrorRad()));
         telemetry.addData("Shooter target", "%.0f", robot.shooter.getTargetVel());

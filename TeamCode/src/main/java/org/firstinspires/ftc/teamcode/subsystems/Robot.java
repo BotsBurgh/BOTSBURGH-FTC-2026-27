@@ -8,6 +8,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.commands.RobotCommands;
+import org.firstinspires.ftc.teamcode.config.ShooterConfig;
 import org.firstinspires.ftc.teamcode.config.TurretConfig;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
@@ -47,6 +48,8 @@ public class Robot {
     private double lastErr = 0;
     private long lastAimNs = 0;
     private long aimedSinceNs = 0;
+    private double aimTrimRad = 0;
+
 
     public Robot(HardwareMap hardwareMap, Pose startPose) {
         this.startPose = startPose;
@@ -84,7 +87,7 @@ public class Robot {
 
         follower.update();
 
-        if (aiming || shooter.isEnabled()) {
+        if (aiming || shooter.isEnabled() || ShooterConfig.idleSameAsShoot) {
             refreshSolver();
             aimErr = computeAimErr();
 
@@ -103,14 +106,25 @@ public class Robot {
 
         turret.update();
         shooter.update();
-        servos.updateLight(commands.isShooting(), commands.isFeeding(), transferOn);
+        servos.updateLight(commands.isShooting(), commands.isFeeding(), transferOn,
+                System.nanoTime() < reinitUntilNs);
     }
 
     /** Re-applies the start pose. Call once at START, after the Pinpoint has finished calibrating. */
-    public void reapplyStartPose() {
-        follower.setPose(startPose);
-        follower.update();
-        follower.update();
+//    private final Pose startPose;        // field
+// first line of the constructor: this.startPose = startPose;
+
+    /** Sets the start pose and retries (up to ~0.5 s) until the follower actually reports it. */
+    public boolean reapplyStartPose() {
+        long end = System.nanoTime() + 500_000_000L;
+        do {
+            follower.setPose(startPose);
+            follower.update();
+            Pose p = follower.pose();
+            if (Math.hypot(p.x() - startPose.x(), p.y() - startPose.y()) < 1.0) return true;
+            try { Thread.sleep(10); } catch (InterruptedException e) { return false; }
+        } while (System.nanoTime() < end);
+        return false;   // never took: caller should show a warning
     }
 
     public double getLoopHz() { return loopHz; }
@@ -120,7 +134,7 @@ public class Robot {
         shooter.halt();
         intake.stop();
         transfer.stop();
-        servos.updateLight(false, false, false);
+        servos.updateLight(false, false, false,false);
     }
 
     // ---------------- Drive ----------------
@@ -142,10 +156,14 @@ public class Robot {
         else follower.manual(powers);
     }
 
+    private long reinitUntilNs = 0;
+    private static final double REINIT_FLASH_S = 1.0;
+
     public void resetPose(Pose pose) {
         setAiming(false);
         follower.setPose(pose);
         useFieldHeading();
+        reinitUntilNs = System.nanoTime() + (long) (REINIT_FLASH_S * 1e9);
     }
 
     // ---------------- Aim ----------------
@@ -173,7 +191,8 @@ public class Robot {
         double angle = (ShotSolver.enabled && solver.isValid())
                 ? solver.getAimAngle()
                 : Math.atan2(z[1] - p.y(), z[0] - p.x());
-        double err = angle - p.heading() - Math.toRadians(TurretConfig.shooterOffsetDeg + z[2]);
+        double err = angle - p.heading() - Math.toRadians(TurretConfig.shooterOffsetDeg + z[2])
+                + aimTrimRad;
         return Math.atan2(Math.sin(err), Math.cos(err));
     }
 
@@ -252,6 +271,13 @@ public class Robot {
             aimErr = computeAimErr();
         }
     }
+    public void adjustAimTrimDeg(double deg) {
+        double limit = Math.toRadians(10);   // cap so a stuck button can't wander off
+        aimTrimRad = Math.max(-limit, Math.min(limit, aimTrimRad + Math.toRadians(deg)));
+    }
+
+    public void resetAimTrim() { aimTrimRad = 0; }
+    public double getAimTrimDeg() { return Math.toDegrees(aimTrimRad); }
 
     public boolean isShooterActive() { return shooter.isEnabled(); }
 }

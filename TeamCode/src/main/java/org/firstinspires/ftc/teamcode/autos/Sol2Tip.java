@@ -16,13 +16,15 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.pedropathing.paths.interpolator.Interpolator;
+
+import org.firstinspires.ftc.teamcode.commands.RobotCommands;
 import org.firstinspires.ftc.teamcode.config.PoseStorage;
 import org.firstinspires.ftc.teamcode.subsystems.intake.intakeServos;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
 
-@Autonomous(name = "Sol2tip", group = "Autonomous")
+@Autonomous(name = "Sol2tip", group = "Autonomous", preselectTeleOp = "TeleMAIN")
 public class Sol2Tip extends LinearOpMode {
 
     private Follower follower;
@@ -75,29 +77,30 @@ public class Sol2Tip extends LinearOpMode {
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
+                instant(()-> RobotCommands.SHOOT_TIMEOUT_S = 0.5),
                 shootVolley(-4),
                 robot.commands.intake(),
                 instant(()-> intakeServos.setNectarBlockerAuto()),
                 follow(follower, garden()),
                 follow(follower, rotate()),
                 follow(follower, shoot2()),
-                shootVolley(0),
+                shootVolley(-12),
 
 
                 robot.commands.intake(),
                 follow(follower, anglePart1()),
                 instant(() -> robot.toggleFlowerArm()),
                 follow(follower, flower()),
-                waitMs(2500),
+                waitMs(2000),
                 follow(follower, slide()),
 
-                shootVolley(2),
+                shootVolley(-6),
                 robot.commands.stopIntake(),
                 instant(() -> robot.toggleFlowerArm()),
 
-                follow(follower, park()),
-                instant(() ->  PoseStorage.pose = robot.getPose()),
-                instant(() ->PoseStorage.hasPose = true)
+                follow(follower, park())
+//                instant(() ->  PoseStorage.pose = robot.getPose()),
+//                instant(() ->PoseStorage.hasPose = true)
         );
     }
 
@@ -124,12 +127,14 @@ public class Sol2Tip extends LinearOpMode {
                 telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
                 telemetry.addData("Path number", follower.pathIndex());
             }
-            PoseStorage.pose = robot.getPose();
-            PoseStorage.hasPose = true;
+            Pose p = robot.getPose();
+            if (opModeIsActive() && Math.hypot(p.x(), p.y()) > 1) {
+                PoseStorage.pose = p;
+            }//            PoseStorage.hasPose = true;
             telemetry.update();
         }
-        PoseStorage.pose = robot.getPose();
-        PoseStorage.hasPose = true;
+//        PoseStorage.pose = robot.getPose();
+//        PoseStorage.hasPose = true;
         robot.stop();
 
 

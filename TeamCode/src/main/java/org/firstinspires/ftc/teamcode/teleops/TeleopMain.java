@@ -40,7 +40,7 @@ public class TeleopMain extends OpMode {
 
     private static final double TRIGGER_THRESHOLD = 0.5;
     private static final double MECHANISM_TRIGGER_THRESHOLD = 0.1;
-    private static final double DEADBAND = 0.05;
+    private static final double DEADBAND = 0.02;
     private static final boolean HOLD_ON_RELEASE = false;
     private static final long TELEMETRY_PERIOD_NS = 100_000_000L; // 10 Hz
 
@@ -64,6 +64,7 @@ public class TeleopMain extends OpMode {
         robot = new Robot(hardwareMap, startPose);
         commands = robot.commands;
         telemetry.setMsTransmissionInterval(250);
+        RobotCommands.SHOOT_TIMEOUT_S = 0.5;
     }
 
     @Override
@@ -100,10 +101,10 @@ public class TeleopMain extends OpMode {
         if (shooting) {
             // Continuously refresh a short rumble while shooting is active
             if (!gamepad1.isRumbling()) {
-                gamepad1.rumble(100);
+                gamepad1.rumble(70);
             }
             if (!gamepad2.isRumbling()) {
-                gamepad2.rumble(100);
+                gamepad2.rumble(70);
             }
         } else if (lastShooting) {
             // Immediately cancel any leftover rumble when shooting stops
@@ -221,15 +222,12 @@ public class TeleopMain extends OpMode {
         Pose p = robot.getPose();
 
         telemetry.addData("Loop Hz", "%.0f", robot.getLoopHz());
-        telemetry.addData("Shooting", commands.isShooting());
-        telemetry.addData("Zone", zoneName(p));
         telemetry.addData("Distance (in)", "%.1f", ShooterConfig.distanceToGoal(p));
         telemetry.addData("Aim error (deg)", "%.1f", Math.toDegrees(robot.aimErrorRad()));
         telemetry.addData("Shooter target", "%.0f", robot.shooter.getTargetVel());
         telemetry.addData("Shooter actual", "%.0f", robot.shooter.getShooterVel());
         telemetry.addData("Pose", "%.1f, %.1f, %.1f deg",
                 p.x(), p.y(), Math.toDegrees(p.heading()));
-        telemetry.addData("Aim trim (deg)", "%.1f", robot.getAimTrimDeg());
         telemetry.update();
     }
 

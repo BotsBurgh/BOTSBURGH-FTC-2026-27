@@ -16,6 +16,8 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.pedropathing.paths.interpolator.Interpolator;
+
+import org.firstinspires.ftc.teamcode.commands.RobotCommands;
 import org.firstinspires.ftc.teamcode.config.PoseStorage;
 import org.firstinspires.ftc.teamcode.subsystems.intake.intakeServos;
 
@@ -75,6 +77,7 @@ public class Sol2Tip extends LinearOpMode {
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
+                instant(()-> RobotCommands.SHOOT_TIMEOUT_S = 0.5),
                 shootVolley(-4),
                 robot.commands.intake(),
                 instant(()-> intakeServos.setNectarBlockerAuto()),

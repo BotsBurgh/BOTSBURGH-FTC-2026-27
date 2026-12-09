@@ -21,7 +21,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Robot;
 public class RobotCommands {
 
     // Give up waiting (and feed anyway) after this long if aim or flywheel never finish
-    private static final double SHOOT_TIMEOUT_S = 1.2;
+    public static double SHOOT_TIMEOUT_S = 1.2;
 
     // Give up on a standalone face-goal turn after this long
     private static final double FACE_GOAL_TIMEOUT_S = 3.0;

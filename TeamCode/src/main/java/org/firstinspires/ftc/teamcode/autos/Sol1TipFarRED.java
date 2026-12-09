@@ -5,7 +5,7 @@ import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.*;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
-
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
@@ -17,6 +17,7 @@ import com.pedropathing.ivy.Scheduler;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
+import org.firstinspires.ftc.teamcode.commands.RobotCommands;
 import org.firstinspires.ftc.teamcode.config.PoseStorage;
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
 import org.firstinspires.ftc.teamcode.subsystems.intake.intakeServos;
@@ -69,6 +70,13 @@ public class Sol1TipFarRED extends LinearOpMode {
                 waitMs(150),
                 instant(() -> intakeServos.setNectarBlockerAuto())
         );
+    }private Command parkOnlyRoutine() {
+        return follow(follower, parkFromStart());
+    }
+
+    public Path parkFromStart() {
+        return Paths.curve(start, parkControl1, park)
+                .linear(start, park);
     }
 
     private Command intakee() {
@@ -84,6 +92,7 @@ public class Sol1TipFarRED extends LinearOpMode {
 
     private Command tippedRoutine() {
         return sequential(
+                instant(()-> RobotCommands.SHOOT_TIMEOUT_S = 0.5),
                 waitMs(250),
 
                 shootVolley(-10),
@@ -154,22 +163,16 @@ public class Sol1TipFarRED extends LinearOpMode {
 //        HiveDetector.pipeline=1;
         telemetry.update();
 
-        while (opModeIsActive() && !isStopRequested()) {
+        ElapsedTime tagTimer = new ElapsedTime();
+        boolean sawTag = false;
 
+        while (opModeIsActive() && !sawTag && tagTimer.seconds() < 25) {
             hive.update();
-//            HiveDetector.tagId = 30;
-//            HiveDetector.pipeline=1;
-            telemetry.addData(
-                    "Limelight",
-                    hive.seesTag() ? "TAG 41 DETECTED" : "SEARCHING..."
-            );
+            sawTag = hive.seesTag();
 
+            telemetry.addData("Limelight", sawTag ? "TAG DETECTED" : "SEARCHING...");
+            telemetry.addData("Parking in", "%.1f", Math.max(0, 25 - tagTimer.seconds()));
             telemetry.update();
-
-            if (hive.seesTag()) {
-                break;
-            }
-
             idle();
         }
 
@@ -193,7 +196,7 @@ public class Sol1TipFarRED extends LinearOpMode {
 
         // ---------------- RUN AUTON ----------------
 
-        schedule(tippedRoutine());
+        schedule(sawTag ? tippedRoutine() : parkOnlyRoutine());
 
         while (opModeIsActive()) {
 

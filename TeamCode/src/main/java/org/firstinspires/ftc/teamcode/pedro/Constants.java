@@ -67,8 +67,10 @@ public class Constants {
                 c.maxAchievableStrafeVelocity.set(54.59808993725541);
                 c.naturalForwardDeceleration.set(40.484921581930934);
                 c.naturalStrafeDeceleration.set(76.00276684909991);
+//                c.maxBrakingPower(.2);
             }
     );
+
     /**
      * Constructs and returns the Pedro Pathing Follower instance.
      */

@@ -250,6 +250,8 @@ public class Sol3TipBlue extends LinearOpMode {
         } finally {
             if (started) {
                 PoseStorage.save(robot.getPose());   // final pose, even if stopped mid-path
+                PoseStorage.saveTurret(robot.turret.getAngleDeg());
+
             }
             robot.stop();
         }

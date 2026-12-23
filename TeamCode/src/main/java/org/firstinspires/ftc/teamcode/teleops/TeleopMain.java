@@ -30,9 +30,8 @@ public class TeleopMain extends OpMode {
     private RobotCommands commands;
 
     private Pose startPose;
-    private boolean carriedPose = false;   // true if auto saved a pose
+    private boolean carriedPose = false;
 
-    // Previous button states (for detecting a new press)
     private boolean lastA, lastB, lastX, lastY, lastR3, lastDpadDown;
     private boolean lastShare, lastOptions;
     private boolean lastTrimLeft, lastTrimRight;
@@ -46,7 +45,6 @@ public class TeleopMain extends OpMode {
     public void toggleAlwaysTrack() { alwaysTrack = !alwaysTrack; }
     public boolean isAlwaysTracking() { return alwaysTrack; }
 
-    // Lifecycle
 
     @Override
     public void init() {
@@ -55,17 +53,18 @@ public class TeleopMain extends OpMode {
         Pose saved = PoseStorage.consume();
         carriedPose = saved != null;
         startPose = carriedPose ? saved : RESET_POSE_B;
+        TurretConfig.turretZeroOffsetDeg = PoseStorage.hasTurret() ? PoseStorage.consumeTurret() : 0;
 
         robot = new Robot(hardwareMap, startPose);
         commands = robot.commands;
-        RobotCommands.SHOOT_TIMEOUT_S = SHOOT_TIMEOUT_S;   // after Robot, which resets it
+        RobotCommands.SHOOT_TIMEOUT_S = SHOOT_TIMEOUT_S;   //doesitafterrobot
 
         telemetry.setMsTransmissionInterval(250);
     }
 
     @Override
     public void init_loop() {
-        robot.reapplyStartPose();   // keeps the pose correct while the Pinpoint calibrates
+        robot.reapplyStartPose(); //this is what saved pose transfer
 
         telemetry.addData("Start pose from", carriedPose ? "AUTO" : "RESET_POSE_B");
         addPose("Pose", robot.getPose());
@@ -74,7 +73,7 @@ public class TeleopMain extends OpMode {
 
     @Override
     public void start() {
-        robot.reapplyStartPose();   // once more, now that calibration is done
+        robot.reapplyStartPose();   // quickcheck
         robot.useFieldHeading();
         robot.update();
     }
@@ -101,9 +100,7 @@ public class TeleopMain extends OpMode {
         robot.stop();
     }
 
-    // ====================================================
-    // Input
-    // ====================================================
+    //all the input
 
     private void handleDrive() {
         double scale = gamepad1.left_trigger > SLOW_MODE_TRIGGER ? TeleopConfig.slowModeScale : 1.0;

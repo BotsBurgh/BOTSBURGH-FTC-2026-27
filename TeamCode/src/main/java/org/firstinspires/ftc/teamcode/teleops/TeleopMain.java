@@ -64,7 +64,7 @@ public class TeleopMain extends OpMode {
         robot = new Robot(hardwareMap, startPose);
         commands = robot.commands;
         telemetry.setMsTransmissionInterval(250);
-        RobotCommands.SHOOT_TIMEOUT_S = 0.5;
+        RobotCommands.SHOOT_TIMEOUT_S = 1.2;
     }
 
     @Override

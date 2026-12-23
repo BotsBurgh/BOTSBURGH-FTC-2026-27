@@ -92,7 +92,7 @@ public class Sol1TipFarRED extends LinearOpMode {
 
     private Command tippedRoutine() {
         return sequential(
-                instant(()-> RobotCommands.SHOOT_TIMEOUT_S = 0.5),
+                instant(()-> RobotCommands.SHOOT_TIMEOUT_S = 2),
                 waitMs(250),
 
                 shootVolley(-10),
@@ -104,6 +104,7 @@ public class Sol1TipFarRED extends LinearOpMode {
                 robot.commands.intake(),
 
                 follow(follower, flower()),
+                instant(()-> RobotCommands.SHOOT_TIMEOUT_S = 1.3),
 
                 waitMs(1500),
 
@@ -115,7 +116,7 @@ public class Sol1TipFarRED extends LinearOpMode {
                 robot.commands.stopIntake(),
 
 
-                shootVolley(-9.5),
+                shootVolley(-10),
 
                 follow(follower, park()),
                 instant(() -> robot.toggleFlowerArm())

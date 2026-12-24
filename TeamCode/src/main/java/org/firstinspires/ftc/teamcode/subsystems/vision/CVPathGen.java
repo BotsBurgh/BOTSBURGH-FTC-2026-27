@@ -1,5 +1,5 @@
 package org.firstinspires.ftc.teamcode.subsystems.vision;
-import com.pedropathing.api.Paths;
+
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Matrix;
 import com.pedropathing.math.Pose;
@@ -8,10 +8,25 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.skeletonarmy.marrow.weaver.PathConfig;
+import com.skeletonarmy.marrow.weaver.PathResult;
+import com.skeletonarmy.marrow.weaver.PedroPathingConverter;
+import com.skeletonarmy.marrow.weaver.Weaver;
+import com.skeletonarmy.marrow.zones.Point;
+import com.skeletonarmy.marrow.zones.PolygonZone;
+
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 import java.util.ArrayList;
+
 public class CVPathGen {
+    private static final double FIELD = 144;
+    private static final double MIDLINE = FIELD / 2;
+    private static final double ROBOT_LENGTH = 16;   // CHANGE: front to back
+    private static final double ROBOT_WIDTH = 16;    // CHANGE: side to side
+    private static final double INTAKE_HALF = 6;     // CHANGE: half the intake width
+    private static final double MIDLINE_BUFFER = 2;  // room to stop before the line
+
     private Limelight3A ll;
     private Follower follower;
     private boolean isRed;
@@ -21,7 +36,8 @@ public class CVPathGen {
 
     public ArrayList<Pose> simBall = new ArrayList<>();
     public boolean simulation = false;
-    public Pose simBotPose = new Pose(0,0,0);
+    public Pose simBotPose = new Pose(0, 0, 0);
+
     private static Matrix cameraAdjustments(Pose robotPose) {
         double heading = robotPose.heading();
 
@@ -30,115 +46,106 @@ public class CVPathGen {
         return m;
     }
 
-    public CVPathGen(HardwareMap hardwareMap, Follower follower, boolean isRed, Telemetry telemetry){
+    public CVPathGen(HardwareMap hardwareMap, Follower follower, boolean isRed, Telemetry telemetry) {
         this.follower = follower;
         this.isRed = isRed;
         this.telemetry = telemetry;
 
-
         ll = hardwareMap.get(Limelight3A.class, "limelight"); //change to your name
         ll.start();
         ll.pipelineSwitch(5); // change to your pipeline
-    }
-    public CVPathGen(boolean isRed){
 
+        Weaver.setConfig(new PathConfig()
+                .intakeWidth(INTAKE_HALF)
+                .robotWidth(ROBOT_LENGTH)   // Marrow: width = forward axis
+                .robotHeight(ROBOT_WIDTH)
+                .clearance(MIDLINE_BUFFER));
+    }
+
+    public CVPathGen(boolean isRed) {
         this.isRed = isRed;
-
-
-
+        this.simulation = true;
     }
-    public ArrayList<Pose> getBalls(boolean sim){
-        if(sim) return simBall;
-        ArrayList<double[]> relativeBalls = new ArrayList<>();
+
+    /** True if any part of the robot is within the buffer of the midline, or past it. */
+    public boolean overMidline(Pose p) {
+        double reach = Math.abs(Math.cos(p.heading())) * ROBOT_LENGTH / 2
+                + Math.abs(Math.sin(p.heading())) * ROBOT_WIDTH / 2;
+        return isRed ? p.x() + reach > MIDLINE - MIDLINE_BUFFER
+                : p.x() - reach < MIDLINE + MIDLINE_BUFFER;
+    }
+
+    public ArrayList<Pose> getBalls(boolean sim) {
+        if (sim) return new ArrayList<>(simBall);
         ArrayList<Pose> absoluteBalls = new ArrayList<>();
         LLResult result = ll.getLatestResult();
 
         if (result != null && result.isValid()) {
             Pose po = follower.pose();
             for (LLResultTypes.DetectorResult dr : result.getDetectorResults()) {
-                if (!"yellow_pollen".equalsIgnoreCase(dr.getClassName())) {
-                    continue;
-                }
-                relativeBalls.add(new double[]{Math.toRadians(dr.getTargetXDegrees()), Math.toRadians(dr.getTargetYDegrees())});
-            }
-            for(double[] ball : relativeBalls){
-                absoluteBalls.add(ballConverter(ball, po));
+                if (!"yellow_pollen".equalsIgnoreCase(dr.getClassName())) continue;
+                Pose ball = ballConverter(new double[]{
+                        Math.toRadians(dr.getTargetXDegrees()),
+                        Math.toRadians(dr.getTargetYDegrees())}, po);
+                if (ball != null) absoluteBalls.add(ball);
             }
         }
-        drawAll(absoluteBalls);
         return absoluteBalls;
     }
-    public Pose ballConverter(double[] ball, Pose curpose){
+
+    public Pose ballConverter(double[] ball, Pose curpose) {
         Matrix cameraRay = new Matrix(
-                new double[][] {
+                new double[][]{
                         {Math.tan(ball[0])},
                         {Math.tan(ball[1])},
                         {1.0}
                 }
         );
         Matrix absoluteRay = cameraAdjustments(curpose).times(cameraRay);
+        if (absoluteRay.get(2, 0) >= 0) return null; // at or above the horizon
 
         double dist = -CVConstants.CAMERA_HEIGHT / absoluteRay.get(2, 0);
 
-        Matrix cam = new Matrix(
-                new double[][] {
-                        {curpose.x() + CVConstants.FORWARD_OFFSET * Math.cos(curpose.heading())},
-                        {curpose.y() + CVConstants.FORWARD_OFFSET * Math.sin(curpose.heading())},
-                        {CVConstants.CAMERA_HEIGHT}
-                }
-        );
-        double x = cam.get(0,0) + absoluteRay.get(0,0) * dist;
-        double y = cam.get(1,0) + absoluteRay.get(1,0) * dist;
-        return new Pose(x, y, 0);
+        double camX = curpose.x() + CVConstants.FORWARD_OFFSET * Math.cos(curpose.heading());
+        double camY = curpose.y() + CVConstants.FORWARD_OFFSET * Math.sin(curpose.heading());
+        return new Pose(camX + absoluteRay.get(0, 0) * dist,
+                camY + absoluteRay.get(1, 0) * dist, 0);
     }
 
-    private ArrayList<Pose> sortBalls() {
+    /** Balls on our side that the robot can reach without crossing the midline. */
+    private ArrayList<Pose> ourBalls(Pose po) {
         ArrayList<Pose> balls = getBalls(simulation);
-        Pose po = simulation ? simBotPose : follower.pose();
-        balls.removeIf(ball -> isRed ? ball.x() > 70 : ball.x() < 70);
-        ArrayList<Pose> best = new ArrayList<>();
-        best.addAll(algo.costFunc(balls, po));
-        return algo.combiner(best, po);
+        double limit = ROBOT_WIDTH / 2 + MIDLINE_BUFFER;
+        balls.removeIf(b -> isRed ? b.x() > MIDLINE - limit : b.x() < MIDLINE + limit);
+        return algo.wallPadding(balls, po);
     }
-
 
     public Path pathGen() {
-        ArrayList<Pose> ballPoses = new ArrayList<>();
-        ballPoses.add(follower.pose());
-        ballPoses.addAll(sortBalls());
-        if (ballPoses.size()<2) {
-            return null;
-        }
-        Pose[] balls = ballPoses.toArray(new Pose[0]);
-        drawChosen(ballPoses);
-        Path p = Paths.through(balls).tangent();
-        return p;
+        Pose po = simulation ? simBotPose : follower.pose();
+        if (overMidline(po)) return null;
 
+        ArrayList<Pose> balls = ourBalls(po);
+        if (balls.isEmpty()) return null;
+
+        // The other half of the field is one big obstacle
+        double otherCenterX = isRed ? MIDLINE * 1.5 : MIDLINE * 0.5;
+        PathResult result = Weaver.builder()
+                .start(PedroPathingConverter.toPoint(po))
+                .targets(balls, b -> new Point(b.x(), b.y()))
+                .addObstacle(new PolygonZone(new Point(otherCenterX, MIDLINE), MIDLINE, FIELD))
+                .maxTargets(4)
+                .build();
+
+        if (result.getVisitedTargets().isEmpty()) return null;
+        return PedroPathingConverter.toPath(result);
     }
+
     public ArrayList<Pose> pathGenSim() {
         ArrayList<Pose> ballPoses = new ArrayList<>();
+        ArrayList<Pose> balls = ourBalls(simBotPose);
+        if (balls.isEmpty()) return null;
         ballPoses.add(simBotPose);
-        ballPoses.addAll(sortBalls());
-        if (ballPoses.size()<2) {
-            return null;
-        }
-        Pose[] balls = ballPoses.toArray(new Pose[0]);
-        Path p = Paths.through(balls).tangent();
+        ballPoses.addAll(algo.combiner(algo.costFunc(balls, simBotPose), simBotPose));
         return ballPoses;
-    }
-
-    public void drawChosen(ArrayList<Pose> balls){
-        for (int i = 0; i < balls.size(); i++) {
-            Pose ball = balls.get(i);
-            if (i == 0) {
-            } else {
-            }
-
-        }
-    }
-    public void drawAll(ArrayList<Pose> balls){
-        for (int i = 0; i < balls.size(); i++) {
-            Pose ball = balls.get(i);
-        }
     }
 }

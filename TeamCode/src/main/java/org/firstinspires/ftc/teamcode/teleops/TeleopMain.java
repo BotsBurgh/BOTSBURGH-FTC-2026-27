@@ -108,33 +108,31 @@ public class TeleopMain extends OpMode {
         double forward = deadband(-gamepad1.left_stick_y) * scale;
         double lateral = deadband(-gamepad1.left_stick_x) * scale;
 
-        // While the chassis is aiming for a shot, the driver can't turn
         boolean lockTurn = commands.isShooting() && !TurretConfig.turretMotorEnabled;
-        double turn = lockTurn ? 0 : deadband(-gamepad1.right_stick_x) * scale;
-
-        // Operator holds B to lock the robot in place
+        double turn = deadband(-gamepad1.right_stick_x) * scale;
+        // driver 2 can hold b against defense
         robot.driveFieldCentric(forward, lateral, turn, gamepad2.b);
     }
 
     private void handleIntakeAndTransfer() {
-        // Intake: right bumper in, right trigger out
+        // intake
         int intakeDir = 0;
         if (gamepad1.right_bumper) intakeDir = 1;
         else if (gamepad1.right_trigger > MECHANISM_TRIGGER) intakeDir = -1;
         robot.setIntake(intakeDir);
 
-        // The shoot sequence controls the transfer while it is running
+        // this is for when shooting
         if (commands.isShooting()) return;
 
-        // Transfer: left bumper forward, dpad up reverse
+        // Transfer
         int feedDir = 0;
         if (gamepad1.left_bumper) feedDir = 1;
         else if (gamepad1.dpad_up) feedDir = -1;
 
         if (feedDir != 0) {
-            robot.setTransfer(feedDir);                       // both motors
+            robot.setTransfer(feedDir);                       //both
         } else {
-            robot.setTransfer0(intakeDir > 0 ? 1 : 0);        // transfer 0 runs with the intake
+            robot.setTransfer0(intakeDir > 0 ? 1 : 0);        // transfer runs with intake
         }
     }
 
@@ -150,15 +148,15 @@ public class TeleopMain extends OpMode {
     }
 
     private void handleShooting() {
-        // Y: toggle the shooter on its own
+        // without command override
         if (gamepad1.y && !lastY) robot.toggleShooter();
 
-        // R3: start or stop the full shoot sequence
+        // start shooting
         if (gamepad1.right_stick_button && !lastR3) {
             schedule(commands.isShooting() ? commands.stopShoot() : commands.shoot());
         }
 
-        // Dpad down: turn to face the goal, or cancel
+        // face goal
         if (gamepad1.dpad_down && !lastDpadDown) {
             schedule(robot.isAiming() ? commands.cancelFaceGoal() : commands.faceGoal());
         }
@@ -173,7 +171,7 @@ public class TeleopMain extends OpMode {
         boolean right = gamepad2.dpad_right;
 
         if (left && right) {
-            if (!(lastTrimLeft && lastTrimRight)) {     // both just pressed: reset
+            if (!(lastTrimLeft && lastTrimRight)) {     //ifboth pressed at same time it resets
                 robot.resetAimTrim();
                 gamepad2.rumble(200);
             }
@@ -200,15 +198,13 @@ public class TeleopMain extends OpMode {
         lastOptions = options;
     }
 
-    // ====================================================
     // Driver feedback
-    // ====================================================
 
     private void updateRumble() {
         boolean shooting = commands.isShooting();
 
         if (shooting) {
-            // Re-trigger a short rumble for as long as the shoot sequence runs
+            // short rumble
             if (!gamepad1.isRumbling()) gamepad1.rumble(70);
             if (!gamepad2.isRumbling()) gamepad2.rumble(70);
         } else if (lastShooting) {

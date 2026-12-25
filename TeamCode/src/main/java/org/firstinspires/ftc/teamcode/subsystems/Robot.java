@@ -291,12 +291,8 @@ public class Robot {
     // ====================================================
 
     public void toggleStopper() { servos.toggleStopper(); }
-    public void toggleNectarBlocker() { servos.toggleNectarBlocker(); }
     public void toggleFlowerArm() { servos.toggleFlowerArm(); }
-    public void nudgeNectarBlocker(double delta) { servos.nudgeNectarBlocker(delta); }
 
-    public double getNectarBlockerPos() { return servos.getNectarBlockerPos(); }
     public boolean isStopperOpen() { return servos.isStopperOpen(); }
-    public boolean isNectarBlockerOpen() { return servos.isNectarBlockerOpen(); }
     public boolean isFlowerArmOpen() { return servos.isFlowerArmOpen(); }
 }

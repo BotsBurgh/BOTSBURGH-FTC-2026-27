@@ -8,7 +8,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 @TeleOp(name = "shootingthetestinger", group = "Test")
 public class ShooterTest extends LinearOpMode {
 
-    // Hardware config names. Change these to match your robot configuration.
+    // change this if needed
     private static final String SHOOTER_1_NAME = "shooter1";
     private static final String SHOOTER_2_NAME = "shooter2";
 

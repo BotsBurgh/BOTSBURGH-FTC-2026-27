@@ -10,7 +10,6 @@ import java.util.function.DoubleSupplier;
 /** Two CR servos + encoder (read through the intake port). Angle in degrees, CCW+. */
 public class Turret {
 
-    // Survives between OpModes so auto -> teleop keeps the same zero
     private static double savedZeroTicks = 0;
     private static boolean hasSavedZero = false;
 

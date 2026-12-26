@@ -6,6 +6,8 @@ import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.bylazar.telemetry.PanelsTelemetry;
+import com.bylazar.telemetry.TelemetryManager;
 
 import org.firstinspires.ftc.teamcode.commands.RobotCommands;
 import org.firstinspires.ftc.teamcode.config.PoseStorage;
@@ -39,6 +41,11 @@ public class TeleopMain extends OpMode {
     private boolean lastShooting;
     private long lastNectarNs = 0;
     private long lastTelemetryNs = 0;
+
+
+
+    private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
+    private static final boolean GRAPH_SHOOTER = true;   // turn off for matches
 
     private boolean alwaysTrack = true;
 
@@ -88,6 +95,12 @@ public class TeleopMain extends OpMode {
         handlePoseReset();
 
         robot.update();
+        if (GRAPH_SHOOTER) {
+            panels.debug("shooter/target", robot.shooter.getTargetVel());
+            panels.debug("shooter/actual", robot.shooter.getShooterVel());
+            panels.debug("shooter/power", robot.shooter.getPower() * 1000);   // scaled to share the axis
+            panels.update(telemetry);
+        }
         Scheduler.execute();
 
         updateRumble();

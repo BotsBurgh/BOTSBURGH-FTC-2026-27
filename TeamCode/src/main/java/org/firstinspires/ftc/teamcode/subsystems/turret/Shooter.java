@@ -102,7 +102,7 @@ public class Shooter {
     public double getShooterVel() { return lead.getVelocity(); }
     public double getTargetVel() { return target; }
     public double getVoltage() { return voltage; }
-
+    public double getPower() { return lastPower; }
     public boolean isUpToSpeed() {
         return target > 0 && Math.abs(target - getShooterVel()) <= ShooterConfig.velocityTolerance;
     }

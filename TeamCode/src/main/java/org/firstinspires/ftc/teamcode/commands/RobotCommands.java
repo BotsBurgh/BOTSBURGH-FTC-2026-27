@@ -100,13 +100,13 @@ public class RobotCommands {
 
     private boolean readyToFeed() {
         boolean cancelled = !shooting;
-        boolean ready = robot.isAimed() && robot.shooter.atTargetVelocity();
+        boolean ready = robot.isAimed() && robot.shooter.atTargetVelocity()&& robot.hood.isSettled(0.25);
         boolean timedOut = secondsSince(shootStartNs) > SHOOT_TIMEOUT_S;
         return cancelled || ready || timedOut;
     }
 
     private void startFeeding() {
-        if (!shooting) return;   // stopShoot() ran while we were waiting
+        if (!shooting) return;
         feeding = true;
         robot.setTransfer(1);
     }

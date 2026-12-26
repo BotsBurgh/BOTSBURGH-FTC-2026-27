@@ -21,10 +21,19 @@ public class Hood {
         write();
     }
 
-    public void set(double p) {
-        pos = Math.max(minPos, Math.min(maxPos, p));
-        savedPos = pos;
-        write();
+    private double lastPos = Double.NaN;
+    private long changedAtNs = 0;
+
+    public void set(double pos) {
+        if (Double.isNaN(lastPos) || Math.abs(pos - lastPos) > 0.003) {
+            servo.setPosition(pos);
+            lastPos = pos;
+            changedAtNs = System.nanoTime();
+        }
+    }
+
+    public boolean isSettled(double seconds) {
+        return (System.nanoTime() - changedAtNs) / 1e9 >= seconds;
     }
 
     private void write() {

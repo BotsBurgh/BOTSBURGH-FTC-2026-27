@@ -87,7 +87,7 @@ public class SolTwoHalfTip extends LinearOpMode {
     public Command autoRoutine() {
         return sequential(
 //                instant(()-> RobotCommands.SHOOT_TIMEOUT_S = 0.5),
-                shootVolley(-9),
+                shootVolley(-6),
                 robot.commands.intake(),
                 instant(()-> intakeServos.setNectarBlockerAuto()),
                 follow(follower, garden()),

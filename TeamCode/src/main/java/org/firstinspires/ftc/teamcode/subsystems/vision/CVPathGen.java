@@ -22,9 +22,9 @@ import java.util.ArrayList;
 public class CVPathGen {
     private static final double FIELD = 144;
     private static final double MIDLINE = FIELD / 2;
-    private static final double ROBOT_LENGTH = 16;   // CHANGE: front to back
+    private static final double ROBOT_LENGTH = 14;   // CHANGE: front to back
     private static final double ROBOT_WIDTH = 16;    // CHANGE: side to side
-    private static final double INTAKE_HALF = 6;     // CHANGE: half the intake width
+    private static final double INTAKE_HALF = 4.5;     // CHANGE: half the intake width
     private static final double MIDLINE_BUFFER = 2;  // room to stop before the line
 
     private Limelight3A ll;

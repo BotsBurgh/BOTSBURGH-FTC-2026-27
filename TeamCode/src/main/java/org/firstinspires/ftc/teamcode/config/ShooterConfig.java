@@ -8,7 +8,7 @@ public class ShooterConfig {
     public static double IDLE_VELOCITY = 1160;
     public static double MIN_VELOCITY = 900;
    //so PIDF the entire time if this is true
-    public static boolean idleSameAsShoot = false;
+    public static boolean idleSameAsShoot = true;
 
     //idel target
     public static double idleVelocityFor(double shootVelocity) {

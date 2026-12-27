@@ -14,50 +14,46 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.intake.intakeServos;
 import org.firstinspires.ftc.teamcode.subsystems.transfer.Transfer;
-import org.firstinspires.ftc.teamcode.subsystems.turret.Hood;
 import org.firstinspires.ftc.teamcode.subsystems.turret.Shooter;
-import org.firstinspires.ftc.teamcode.subsystems.turret.ShotCalculator;
-import org.firstinspires.ftc.teamcode.subsystems.turret.ShotSolution;
+import org.firstinspires.ftc.teamcode.subsystems.turret.ShotSolver;
 import org.firstinspires.ftc.teamcode.subsystems.turret.Turret;
 
 import java.util.List;
 
-/** Owns all the hardware. OpModes and commands talk to the robot through this class. */
 public class Robot {
 
-    public static final double DRIVER_FORWARD_RAD = 0;
-    private static final double REINIT_FLASH_S = 1.0;
-
-    // ---------------- Subsystems ----------------
     public final Follower follower;
     public final Intake intake;
     public final Transfer transfer;
+    public final ShotSolver solver = new ShotSolver();   // must exist before Shooter is built
     public final Shooter shooter;
-    public final Hood hood;
-    public final Turret turret;
     public final intakeServos servos;
-    public final ShotCalculator calc = new ShotCalculator();
+    public final Turret turret;
     public final RobotCommands commands;
 
-    private final AimController aim = new AimController();
-    private final List<LynxModule> hubs;
+    public static final double DRIVER_FORWARD_RAD = Math.toRadians(0);
+
     private final Pose startPose;
-    private boolean runAll = false;
-    // ---------------- State ----------------
-    private ShotSolution sol;
-    private long turretAimedSinceNs = 0;
+    private final List<LynxModule> hubs;
+
     private double headingOffset = 0;
-    private long reinitUntilNs = 0;
+    private boolean transferOn = false;
 
-    private boolean alwaysTrack = false;
+    private long lastLoopNs = 0;
+    private double loopHz = 0;
 
-    public void toggleAlwaysTrack() { alwaysTrack = !alwaysTrack; }
-    public boolean isAlwaysTracking() { return alwaysTrack; }
+    // Aim state
+    private boolean aiming = false;
+    private double aimErr = 0;
+    private double lastErr = 0;
+    private long lastAimNs = 0;
+    private long aimedSinceNs = 0;
+    private double aimTrimRad = 0;
+
 
     public Robot(HardwareMap hardwareMap, Pose startPose) {
         this.startPose = startPose;
 
-        // Bulk caching: all hub reads happen once per loop instead of once per call
         hubs = hardwareMap.getAll(LynxModule.class);
         for (LynxModule hub : hubs) {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
@@ -70,107 +66,55 @@ public class Robot {
 
         intake = new Intake(hardwareMap);
         transfer = new Transfer(hardwareMap);
-        shooter = new Shooter(hardwareMap);
-        hood = new Hood(hardwareMap);
-        turret = new Turret(hardwareMap, () -> intake.position());   // needs intake first
+        shooter = new Shooter(hardwareMap, () -> follower.pose(), solver);
+        turret = new Turret(hardwareMap);
         servos = new intakeServos(hardwareMap);
 
-        sol = calc.solve(follower.pose(), 0, 0);
-        commands = new RobotCommands(this);   // last, because it uses everything above
+        commands = new RobotCommands(this);
     }
 
-    // ====================================================
-    // Lifecycle
-    // ====================================================
+    // ---------------- Lifecycle ----------------
 
-    /** Call once every loop. */
     public void update() {
-        for (LynxModule hub : hubs) hub.clearBulkCache();   // refresh cached reads
+        for (LynxModule hub : hubs) hub.clearBulkCache();
+
+        long now = System.nanoTime();
+        if (lastLoopNs != 0) {
+            double instHz = 1e9 / (now - lastLoopNs);
+            loopHz = loopHz == 0 ? instHz : 0.9 * loopHz + 0.1 * instHz;
+        }
+        lastLoopNs = now;
 
         follower.update();
-        updateTargets();
-        shooter.update();
-        updateStatusLight();
-    }
 
-    public void stop() {
-        aim.setAiming(false);
-        shooter.halt();
-        turret.stop();
-        intake.stop();
-        transfer.stop();
-        servos.updateLight(false, false, false);
-    }
+        if (aiming || shooter.isEnabled() || ShooterConfig.idleSameAsShoot) {
+            refreshSolver();
+            aimErr = computeAimErr();
 
-    // ====================================================
-    // Per-loop updates
-    // ====================================================
-
-    /** Solve the shot once, then give each subsystem its number. */
-    private void updateTargets() {
-        double vx = follower.velocity().vx;
-        double vy = follower.velocity().vy;
-        double omegaRad = follower.velocity().omega;
-
-        sol = calc.solve(follower.pose(), vx, vy);
-
-        // "Active" = we want aiming, shooter and hood to be doing something right now
-        boolean active = aim.isAiming() || shooter.isEnabled()
-                || ShooterConfig.idleSameAsShoot || alwaysTrack;
-        shooter.setTarget(runAll ? ShooterConfig.MAX_VELOCITY : sol.flywheel);
-        aim.setError(sol.aimErrorRad);
-
-        if (active) {
-            hood.set(ShotCalculator.compensateHood(
-                    sol.hood,
-                    shooter.getShooterVel(),
-                    sol.flywheel,
-                    commands.isFeeding()));
+            // Aim counts only once it stays in tolerance and has stopped rotating
+            boolean ok = Math.abs(aimErr) < Math.toRadians(TurretConfig.aimToleranceDeg)
+                    && Math.abs(follower.velocity().omega)
+                    < Math.toRadians(TurretConfig.aimMaxOmegaDeg);
+            if (ok) {
+                if (aimedSinceNs == 0) aimedSinceNs = now;
+            } else {
+                aimedSinceNs = 0;
+            }
+        } else {
+            aimedSinceNs = 0;
         }
 
-        if (TurretConfig.turretMotorEnabled) updateTurretAim(active, omegaRad);
-        else updateChassisAim(active, omegaRad);
+        turret.update();
+        shooter.update();
+        servos.updateLight(commands.isShooting(), commands.isFeeding(), transferOn,
+                System.nanoTime() < reinitUntilNs);
     }
 
-    /** Turret motor does the aiming. */
-    private void updateTurretAim(boolean active, double omegaRad) {
-        turret.update(Math.toDegrees(sol.aimErrorRad), Math.toDegrees(omegaRad), active);
+    /** Re-applies the start pose. Call once at START, after the Pinpoint has finished calibrating. */
+//    private final Pose startPose;        // field
+// first line of the constructor: this.startPose = startPose;
 
-        boolean onTarget = active && turret.isOnTarget(TurretConfig.aimToleranceDeg);
-        if (!onTarget) turretAimedSinceNs = 0;
-        else if (turretAimedSinceNs == 0) turretAimedSinceNs = System.nanoTime();
-    }
-
-    /** Turret is parked and the whole robot turns to aim. */
-    private void updateChassisAim(boolean active, double omegaRad) {
-        turret.update(0, 0, false);
-        turretAimedSinceNs = 0;
-
-        if (active) aim.updateSettle(System.nanoTime(), omegaRad);
-        else aim.resetSettle();
-    }
-
-    private void updateStatusLight() {
-        boolean reinitFlash = System.nanoTime() < reinitUntilNs;
-        servos.updateLight(commands.isShooting(), commands.isFeeding(), reinitFlash);
-    }
-
-    // ====================================================
-    // Pose
-    // ====================================================
-
-    public Pose getPose() { return follower.pose(); }
-    public ShotSolution solution() { return sol; }   // for telemetry
-
-    /** Set a new pose (clears drift) and flash the light. */
-    public void resetPose(Pose pose) {
-        setAiming(false);
-        follower.setPose(pose);
-        useFieldHeading();
-        reinitUntilNs = System.nanoTime() + (long) (REINIT_FLASH_S * 1e9);
-    }
-
-    /** Sets the start pose, retrying for up to 0.5 s. Returns false if it never took. Init only. */
+    /** Sets the start pose and retries (up to ~0.5 s) until the follower actually reports it. */
     public boolean reapplyStartPose() {
         long end = System.nanoTime() + 500_000_000L;
         do {
@@ -180,27 +124,31 @@ public class Robot {
             if (Math.hypot(p.x() - startPose.x(), p.y() - startPose.y()) < 1.0) return true;
             try { Thread.sleep(10); } catch (InterruptedException e) { return false; }
         } while (System.nanoTime() < end);
-        return false;
+        return false;   // never took: caller should show a warning
     }
 
-    // ====================================================
-    // Drive
-    // ====================================================
+    public double getLoopHz() { return loopHz; }
 
-    /** Make "forward" for the driver be the robot's current heading. */
+    public void stop() {
+        aiming = false;
+        shooter.halt();
+        intake.stop();
+        transfer.stop();
+        servos.updateLight(false, false, false,false);
+    }
+
+    // ---------------- Drive ----------------
+
     public void zeroHeading() { headingOffset = follower.pose().heading() - DRIVER_FORWARD_RAD; }
-
-    /** Make "forward" for the driver be the field's forward. */
     public void useFieldHeading() { headingOffset = DRIVER_FORWARD_RAD; }
-
     public double getFieldHeading() { return follower.pose().heading() - headingOffset; }
+    public Pose getPose() { return follower.pose(); }
 
-    public void driveFieldCentric(double forward, double lateral, double turn, boolean holdOnRelease) {
-        // When the chassis does the aiming, it controls turning. A hard stick push cancels it.
-        if (!TurretConfig.turretMotorEnabled) {
-            if (aim.isAiming() && Math.abs(turn) > TurretConfig.aimCancelInput) aim.setAiming(false);
-            if (aim.isAiming()) turn = aim.turnPower();
-        }
+    public void driveFieldCentric(double forward, double lateral, double turn,
+                                  boolean holdOnRelease) {
+
+        if (aiming && Math.abs(turn) > TurretConfig.aimCancelInput) aiming = false; // driver override
+        if (aiming) turn = aimTurn();
 
         DrivePowers powers = ManualDrive.fieldCentric(forward, lateral, turn, getFieldHeading());
 
@@ -208,50 +156,91 @@ public class Robot {
         else follower.manual(powers);
     }
 
-    // ====================================================
-    // Aim
-    // ====================================================
+    private long reinitUntilNs = 0;
+    private static final double REINIT_FLASH_S = 1.0;
+
+    public void resetPose(Pose pose) {
+        setAiming(false);
+        follower.setPose(pose);
+        useFieldHeading();
+        reinitUntilNs = System.nanoTime() + (long) (REINIT_FLASH_S * 1e9);
+    }
+
+    // ---------------- Aim ----------------
 
     public void setAiming(boolean on) {
-        aim.setAiming(on);
-        turretAimedSinceNs = 0;
-        if (on) aim.setError(sol.aimErrorRad);
-    }
-
-    public boolean isAiming() { return aim.isAiming(); }
-    public double aimErrorRad() { return sol.aimErrorRad; }
-
-    public boolean isAimed() {
-        if (TurretConfig.turretMotorEnabled) {
-            boolean settled = System.nanoTime() - turretAimedSinceNs > TurretConfig.aimSettleMs * 1e6;
-            return turretAimedSinceNs != 0 && settled;
+        aiming = on;
+        lastAimNs = 0;
+        aimedSinceNs = 0;
+        if (on) {
+            refreshSolver();
+            aimErr = computeAimErr();
         }
-        return aim.isAimed();
     }
 
-    public void adjustAimTrimDeg(double deg) { calc.adjustAimTrimDeg(deg); }
-    public void resetAimTrim() { calc.resetAimTrim(); }
-    public double getAimTrimDeg() { return calc.getAimTrimDeg(); }
+    public boolean isAiming() { return aiming; }
 
-    public void setDistanceOverride(double d) { calc.setDistanceOverride(d); }
-    public void clearDistanceOverride() { calc.clearDistanceOverride(); }
-
-    // ====================================================
-    // Shooter
-    // ====================================================
-
-    public void toggleShooter() { setShooter(!shooter.isEnabled()); }
-    public boolean isShooterActive() { return shooter.isEnabled(); }
-
-    public void setShooter(boolean on) {
-        shooter.setEnabled(on);
-        aim.resetSettle();
-        turretAimedSinceNs = 0;
+    private void refreshSolver() {
+        solver.update(follower.pose(), follower.velocity().vx, follower.velocity().vy);
     }
 
-    // ====================================================
-    // Intake and transfer   (dir: 1 = forward, -1 = reverse, 0 = stop)
-    // ====================================================
+    /** Radians the robot must turn (+ = CCW) so the shooter points at the goal. */
+    private double computeAimErr() {
+        Pose p = follower.pose();
+        double[] z = TurretConfig.zone(p);
+        double angle = (ShotSolver.enabled && solver.isValid())
+                ? solver.getAimAngle()
+                : Math.atan2(z[1] - p.y(), z[0] - p.x());
+        double err = angle - p.heading() - Math.toRadians(TurretConfig.shooterOffsetDeg + z[2])
+                + aimTrimRad;
+        return Math.atan2(Math.sin(err), Math.cos(err));
+    }
+
+    /** Cached once per loop while aiming or shooting. */
+    public double aimErrorRad() { return aimErr; }
+
+    /** In tolerance and not rotating for at least aimSettleMs. */
+    public boolean isAimed() {
+        return aimedSinceNs != 0
+                && (System.nanoTime() - aimedSinceNs) > TurretConfig.aimSettleMs * 1e6;
+    }
+
+    private double aimTurn() {
+        double err = aimErrorRad();
+        long now = System.nanoTime();
+        double dt = lastAimNs == 0 ? 0 : (now - lastAimNs) / 1e9;
+        double d = (dt > 0 && dt < 0.25) ? (err - lastErr) / dt : 0;
+        lastAimNs = now;
+        lastErr = err;
+
+        if (Math.abs(err) < Math.toRadians(TurretConfig.aimToleranceDeg)) return 0;
+        double out = TurretConfig.aimKP * err + TurretConfig.aimKD * d
+                + Math.copySign(TurretConfig.aimMinPower, err);
+        return Math.max(-TurretConfig.aimMaxTurn, Math.min(TurretConfig.aimMaxTurn, out));
+    }
+
+    // ---------------- Transfer / Intake ----------------
+
+    public void setTransfer(int dir) {
+        transferOn = dir != 0;
+        if (dir > 0) transfer.forward();
+        else if (dir < 0) transfer.reverse();
+        else transfer.stop();
+    }
+
+    public void setTransfer0(int dir) {
+        transferOn = dir != 0;
+        if (dir > 0) transfer.transfer0forward();
+        else if (dir < 0) transfer.transfer0reverse();
+        else transfer.stop();
+    }
+
+    public void setTransfer1(int dir) {
+        transferOn = dir != 0;
+        if (dir > 0) transfer.transfer1forward();
+        else if (dir < 0) transfer.transfer1reverse();
+        else transfer.stop();
+    }
 
     public void setIntake(int dir) {
         if (dir > 0) intake.forward();
@@ -259,40 +248,36 @@ public class Robot {
         else intake.stop();
     }
 
-    /** Both transfer motors together. */
-    public void setTransfer(int dir) {
-        if (dir > 0) transfer.forward();
-        else if (dir < 0) transfer.reverse();
-        else transfer.stop();
-    }
-
-    /** Transfer motor 0 only (runs with the intake). */
-    public void setTransfer0(int dir) {
-        if (dir > 0) transfer.transfer0forward();
-        else if (dir < 0) transfer.transfer0reverse();
-        else transfer.stop0();
-    }
-    /** Test mode: runs every mechanism at full speed while on. */
-    public void explode(boolean on) {
-        runAll = on;
-        setIntake(on ? 1 : 0);
-        setTransfer(on ? 1 : 0);
-        setShooter(on);
-        setAiming(on);
-        if (on != servos.isStopperOpen()) servos.toggleStopper();   // open when on, closed when off
-    }
-
-    private void updateTargets(boolean b, int i) {
-    }
-
-
-    // ====================================================
-    // Servos
-    // ====================================================
+    // ---------------- Servos ----------------
 
     public void toggleStopper() { servos.toggleStopper(); }
+    public void toggleNectarBlocker() { servos.toggleNectarBlocker(); }
     public void toggleFlowerArm() { servos.toggleFlowerArm(); }
-
+    public void nudgeNectarBlocker(double delta) { servos.nudgeNectarBlocker(delta); }
+    public double getNectarBlockerPos() { return servos.getNectarBlockerPos(); }
     public boolean isStopperOpen() { return servos.isStopperOpen(); }
+    public boolean isNectarBlockerOpen() { return servos.isNectarBlockerOpen(); }
     public boolean isFlowerArmOpen() { return servos.isFlowerArmOpen(); }
+
+    // ---------------- Shooter ----------------
+
+    public void toggleShooter() { setShooter(!shooter.isEnabled()); }
+
+    public void setShooter(boolean on) {
+        shooter.setEnabled(on);
+        aimedSinceNs = 0;
+        if (on) {
+            refreshSolver();
+            aimErr = computeAimErr();
+        }
+    }
+    public void adjustAimTrimDeg(double deg) {
+        double limit = Math.toRadians(10);   // cap so a stuck button can't wander off
+        aimTrimRad = Math.max(-limit, Math.min(limit, aimTrimRad + Math.toRadians(deg)));
+    }
+
+    public void resetAimTrim() { aimTrimRad = 0; }
+    public double getAimTrimDeg() { return Math.toDegrees(aimTrimRad); }
+
+    public boolean isShooterActive() { return shooter.isEnabled(); }
 }

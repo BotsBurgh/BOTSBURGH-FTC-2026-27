@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.teleops;
-
+import java.util.*;
+import java.util.stream.IntStream;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -337,6 +338,30 @@ public class jh extends LinearOpMode {
         telemetry.update();
     }
 
+
+    /** Relay auto-tuner: samples (t, y) from a relay test -> {Kp, Ki, Kd, Ku, Pu}, or null if too little data. */
+    static double[] relayTune(double[] t, double[] y, double d, double sp) {
+        List<Double> up = new ArrayList<>();                    // upward zero-crossings of (y - sp), linearly interpolated
+        for (int i = 1; i < y.length; i++)
+            if (y[i - 1] < sp && y[i] >= sp) up.add(t[i - 1] + (sp - y[i - 1]) / (y[i] - y[i - 1]) * (t[i] - t[i - 1]));
+        if (up.size() < 3) return null;
+        double Pu = robustMedian(IntStream.range(1, up.size()).mapToDouble(i -> up.get(i) - up.get(i - 1)).toArray());
+        double[] amp = new double[up.size() - 1];
+        for (int c = 0; c < amp.length; c++) {                  // half peak-to-peak amplitude of each oscillation cycle
+            double hi = -1e18, lo = 1e18;
+            for (int i = 0; i < y.length; i++) if (t[i] >= up.get(c) && t[i] < up.get(c + 1)) { hi = Math.max(hi, y[i]); lo = Math.min(lo, y[i]); }
+            amp[c] = (hi - lo) / 2;
+        }
+        double Ku = 4 * d / (Math.PI * robustMedian(amp));      // describing-function approximation of the relay's ultimate gain
+        double Kp = 0.6 * Ku, Ki = Kp / (Pu / 2), Kd = Kp * Pu / 8;   // Ziegler-Nichols classic PID
+        return new double[]{Kp, Ki, Kd, Ku, Pu};
+    }
+    static double robustMedian(double[] v) {                    // median after rejecting outliers beyond 3 scaled MADs
+        double m = med(v), mad = med(Arrays.stream(v).map(x -> Math.abs(x - m)).toArray());
+        return med(Arrays.stream(v).filter(x -> mad == 0 || Math.abs(x - m) <= 3 * 1.4826 * mad).toArray());
+    }
+    static double med(double[] v) { double[] s = v.clone(); Arrays.sort(s); int n = s.length; return n % 2 == 1 ? s[n / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
+
     private void showResults() {
         if (statusTimer.milliseconds() < 100) return;
         statusTimer.reset();
@@ -366,3 +391,4 @@ public class jh extends LinearOpMode {
         telemetry.update();
     }
 }
+

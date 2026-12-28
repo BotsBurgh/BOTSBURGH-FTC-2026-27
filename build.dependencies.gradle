@@ -24,6 +24,8 @@ dependencies {
      implementation 'com.bylazar:docs:1.0.9'
     implementation 'com.bylazar:fullpanels:1.0.20'
 
+    implementation 'com.skeletonarmyftc.marrow:core:1.2.0'
+
 
 
     implementation 'com.skeletonarmyftc.marrow:core:1.2.5'

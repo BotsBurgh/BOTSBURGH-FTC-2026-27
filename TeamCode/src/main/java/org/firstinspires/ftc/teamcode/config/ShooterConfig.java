@@ -1,4 +1,3 @@
-
 package org.firstinspires.ftc.teamcode.config;
 
 import com.bylazar.configurables.annotations.Configurable;
@@ -8,10 +7,10 @@ import com.pedropathing.math.Pose;
 public class ShooterConfig {
     public static double IDLE_VELOCITY = 1160;
     public static double MIN_VELOCITY = 900;
-    // true = idle at the same speed as shooting (flywheel stays spun up); false = IDLE_VELOCITY
-    public static boolean idleSameAsShoot = false;
+   //so PIDF the entire time if this is true
+    public static boolean idleSameAsShoot = true;
 
-    /** Idle target, given the speed the shooter would use when shooting. */
+    //idel target
     public static double idleVelocityFor(double shootVelocity) {
         return idleSameAsShoot ? shootVelocity : IDLE_VELOCITY;
     }
@@ -22,16 +21,25 @@ public class ShooterConfig {
     public static boolean manualMode = false;
     public static double manualVelocity = 1100;
 
-    // v = a*d^3 + b*d^2 + c*d + e
-    public static double regA = -0.0000864003, regB = 0.0195991, regC = -1.51581, regE = 51.13532,regF = 439.42674;
+    // this si teh lookup table WITHOUT redoing
+    public static double[] distances  = { 10,  20,   30,   40,   50,   60,   70,   80,   90};
+    public static double[] velocities = {818, 999, 1068, 1093, 1117, 1164, 1239, 1325, 1383};
 
     public static double distanceToGoal(Pose p) {
         double[] z = TurretConfig.zone(p);
         return Math.hypot(z[0] - p.x(), z[1] - p.y());
     }
 
+    //linear interpolataition
     public static double velocityFor(double d) {
-        return regA * d * d * d *d+ regB * d  *d*d + regC * d*d + regE*d+regF;
+        int n = Math.min(distances.length, velocities.length);
+        if (d <= distances[0]) return velocities[0];
+        for (int i = 1; i < n; i++) {
+            if (d <= distances[i]) {
+                double f = (d - distances[i - 1]) / (distances[i] - distances[i - 1]);
+                return velocities[i - 1] + f * (velocities[i] - velocities[i - 1]);
+            }
+        }
+        return velocities[n - 1];
     }
-
 }

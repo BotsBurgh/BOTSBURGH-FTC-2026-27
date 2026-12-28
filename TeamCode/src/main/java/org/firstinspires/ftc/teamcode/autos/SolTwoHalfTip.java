@@ -28,7 +28,7 @@ public class SolTwoHalfTip extends LinearOpMode {
     private Follower follower;
     private Robot robot;
     private intakeServos intakeServos;
-    private static final long FEED_MS = 1000;
+    private static final long FEED_MS = 1200;
 
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
@@ -59,12 +59,12 @@ public class SolTwoHalfTip extends LinearOpMode {
     private final Pose angleFlower2 = poseFactory.of(24.676, 46.4382, -94.7618);
     private final Pose angleFlower2Control1 = poseFactory.of(31.3232, 126.2356, 0);
     private final Pose flower2 = poseFactory.of(14.8, 46.074, 180);
-    private final Pose shoot3 = poseFactory.of(25.7687, 124.3816, 128);
-    private final Pose shoot3Control1 = poseFactory.of(17.2321, 111.7039, 0);
-    private final Pose shoot3Segment2Start = poseFactory.of(25.7687, 124.3816, 73.7789);
-    private final Pose shoot3Segment2End = poseFactory.of(25.7687, 124.3816, 128);
-    private final Pose point11Start = poseFactory.of(25.7687, 124.3816, 270);
-    private final Pose point11 = poseFactory.of(18, 122, 270);
+    private final Pose shoot3 = poseFactory.of(57.638, 124.9279, 75);
+    private final Pose shoot3Control1 = poseFactory.of(25.6092, 106.6048, 0);
+    private final Pose shoot3Segment2Start = poseFactory.of(57.638, 124.9279, 38.3242);
+    private final Pose shoot3Segment2End = poseFactory.of(57.638, 124.9279, 75);
+    private final Pose point11 = poseFactory.of(11.0177, 97.7934, 11.23);
+    private final Pose point11Control1 = poseFactory.of(33.0072, 102.1595, 0);
 
     private Command shootVolley(double trim) {
         return sequential(
@@ -86,8 +86,8 @@ public class SolTwoHalfTip extends LinearOpMode {
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                instant(()-> RobotCommands.SHOOT_TIMEOUT_S = 0.5),
-                shootVolley(-9),
+//                instant(()-> RobotCommands.SHOOT_TIMEOUT_S = 0.5),
+                shootVolley(-6),
                 robot.commands.intake(),
                 instant(()-> intakeServos.setNectarBlockerAuto()),
                 follow(follower, garden()),
@@ -204,11 +204,11 @@ public class SolTwoHalfTip extends LinearOpMode {
 
 
     public Path shoot3() {
-        return Paths.curve(angleFlower2, shoot3Control1, shoot3).heading(Interpolator.piecewise().until(0.9091, Interpolator.tangent).until(1, Interpolator.linear(shoot3Segment2Start, shoot3Segment2End)));
+        return Paths.curve(flower2, shoot3Control1, shoot3).heading(Interpolator.piecewise().until(0.9091, Interpolator.tangent).until(1, Interpolator.linear(shoot3Segment2Start, shoot3Segment2End)));
     }
 
     public Path path11() {
-        return Paths.line(point11Start, point11).linear(point11Start, point11);
+        return Paths.curve(shoot3, point11Control1, point11).reverseTangent();
     }
 }
 
